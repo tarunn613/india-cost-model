@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "If you use this package or its fitted numbers, please cite it as below."
-title: "india-cost-model: what a trade really costs on the Indian stock market"
+title: "IndiaTradeCost: what a trade really costs on the Indian stock market"
 type: software
 authors:
   - name: "HERCULES"
@@ -8,8 +8,8 @@ version: 0.1.0
 license:
   - MIT
   - CC-BY-4.0
-repository-code: "https://github.com/tarunn613/india-cost-model"
-url: "https://github.com/tarunn613/india-cost-model"
+repository-code: "https://github.com/tarunn613/IndiaTradeCost"
+url: "https://github.com/tarunn613/IndiaTradeCost"
 abstract: >-
   Published brokerage, taxes and fees for Indian equity, futures and options
   trades, each with its source, plus a spread and depth model and the square

@@ -3,7 +3,7 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "india-cost-model"
+name = "IndiaTradeCost"
 version = "0.1.0"
 description = "What a trade really costs on the Indian market: published charges, plus a spread and impact model fitted on recorded NSE order books."
 readme = "README.md"
@@ -42,16 +42,16 @@ dependencies = []
 fit = ["numpy>=1.24", "pandas>=2.0"]
 
 [project.urls]
-Homepage = "https://github.com/tarunn613/india-cost-model"
-Source = "https://github.com/tarunn613/india-cost-model"
-Issues = "https://github.com/tarunn613/india-cost-model/issues"
-Changelog = "https://github.com/tarunn613/india-cost-model/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/tarunn613/IndiaTradeCost"
+Source = "https://github.com/tarunn613/IndiaTradeCost"
+Issues = "https://github.com/tarunn613/IndiaTradeCost/issues"
+Changelog = "https://github.com/tarunn613/IndiaTradeCost/blob/main/CHANGELOG.md"
 
 [project.scripts]
-india-cost-model = "india_cost_model.cli:main"
+indiatradecost = "indiatradecost.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-india_cost_model = ["calibration.json"]
+indiatradecost = ["calibration.json"]

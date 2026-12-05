@@ -3,7 +3,7 @@
 import unittest
 from datetime import date
 
-from india_cost_model import history
+from indiatradecost import history
 
 
 class TestStt(unittest.TestCase):

@@ -28,5 +28,5 @@ jobs:
           python -m build
           python -m pip install dist/*.whl
           cd /tmp
-          india-cost-model calibration
-          india-cost-model trade 2L --median-day 268.7cr --volatility 0.018 --price 1500 --date 2026-11-20
+          indiatradecost calibration
+          indiatradecost trade 2L --median-day 268.7cr --volatility 0.018 --price 1500 --date 2026-11-20

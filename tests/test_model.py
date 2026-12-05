@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from india_cost_model import (
+from indiatradecost import (
     ANGEL_ONE,
     NO_BROKERAGE,
     Stock,

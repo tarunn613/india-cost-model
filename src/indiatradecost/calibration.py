@@ -11,7 +11,7 @@ none. `fit/` holds the code that produced them, so the same fit can be run on yo
 
 A fit on eight sessions of one month is a thin base. Treat the coefficients as a starting point,
 check them against your own fills, and refit when you can. To use a file of your own, set
-`INDIA_COST_MODEL_CALIBRATION` to its path.
+`INDIATRADECOST_CALIBRATION` to its path.
 """
 
 from __future__ import annotations
@@ -25,11 +25,11 @@ from pathlib import Path
 WINDOWS = ("open", "day")
 
 
-ENV_VAR = "INDIA_COST_MODEL_CALIBRATION"
+ENV_VAR = "INDIATRADECOST_CALIBRATION"
 
 
 def calibration_file() -> dict:
-    """The calibration in force: your own file if `INDIA_COST_MODEL_CALIBRATION` names one."""
+    """The calibration in force: your own file if `INDIATRADECOST_CALIBRATION` names one."""
     own = os.environ.get(ENV_VAR)
     return _own(own) if own else _shipped()
 

@@ -3,7 +3,7 @@
 import math
 import unittest
 
-from india_cost_model import (
+from indiatradecost import (
     calibration,
     coefficient,
     depth_rupees,
@@ -137,7 +137,7 @@ class TestCalibration(unittest.TestCase):
         cal = calibration.calibration_file()
         self.assertTrue(cal["licence"].startswith("CC-BY-4.0"))
         self.assertIn("creativecommons.org/licenses/by/4.0", cal["licence"])
-        self.assertIn("india-cost-model", cal["credit"])
+        self.assertIn("IndiaTradeCost", cal["credit"])
         self.assertIn("CC BY 4.0", cal["credit"])
 
     def test_the_groups_run_from_the_largest_down(self):

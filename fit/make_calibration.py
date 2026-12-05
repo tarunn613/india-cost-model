@@ -4,7 +4,7 @@
 
 Then point the package at it:
 
-    export INDIA_COST_MODEL_CALIBRATION=/path/to/calibration.json
+    export INDIATRADECOST_CALIBRATION=/path/to/calibration.json
 """
 
 from __future__ import annotations

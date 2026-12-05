@@ -10,8 +10,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-import india_cost_model  # noqa: E402
-from india_cost_model import (  # noqa: E402
+import indiatradecost  # noqa: E402
+from indiatradecost import (  # noqa: E402
     ANGEL_ONE,
     NO_BROKERAGE,
     RATES,
@@ -25,7 +25,7 @@ from india_cost_model import (  # noqa: E402
 
 
 def load_tests(loader, tests, ignore):
-    tests.addTests(doctest.DocTestSuite(india_cost_model))
+    tests.addTests(doctest.DocTestSuite(indiatradecost))
     return tests
 
 

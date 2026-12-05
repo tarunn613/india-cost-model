@@ -1,4 +1,4 @@
-# india-cost-model
+# IndiaTradeCost
 
 What a trade really costs on the Indian stock market: the brokerage, taxes and fees you can look up, plus the two costs you cannot look up. Those are crossing the bid ask spread and moving the price with your own order.
 
@@ -13,7 +13,7 @@ Python 3.10 or newer. No dependencies.
 ## Install
 
 ```bash
-pip install india-cost-model
+pip install IndiaTradeCost
 ```
 
 Or from a clone of this repository:
@@ -25,7 +25,7 @@ pip install .
 ## A first example
 
 ```python
-from india_cost_model import Stock, round_trip_cost
+from indiatradecost import Stock, round_trip_cost
 
 # A stock that trades a median of ₹268.7 crore a day, moves 1.8% on a typical day,
 # and is priced at ₹1,500. These are example figures, not a real stock.
@@ -44,7 +44,7 @@ round(cost.bps(), 2)           # 32.08    all of it, in basis points of one side
 ## From the command line
 
 ```bash
-india-cost-model trade 2L --median-day 268.7cr --volatility 0.018 --price 1500 --date 2026-11-20
+indiatradecost trade 2L --median-day 268.7cr --volatility 0.018 --price 1500 --date 2026-11-20
 ```
 
 ```
@@ -66,13 +66,13 @@ Amounts accept `L` for lakh and `cr` for crore. Add `--side buy` for one leg, `-
 The charges on their own work for futures and options too:
 
 ```bash
-india-cost-model round-trip delivery 150000 150000
-india-cost-model order futures sell 1500000 --broker none
-india-cost-model order options buy 6500 --venue BSE
-india-cost-model expiry 3250 --short
+indiatradecost round-trip delivery 150000 150000
+indiatradecost order futures sell 1500000 --broker none
+indiatradecost order options buy 6500 --venue BSE
+indiatradecost expiry 3250 --short
 ```
 
-And `india-cost-model calibration` prints what the model was fitted on, with every coefficient.
+And `indiatradecost calibration` prints what the model was fitted on, with every coefficient.
 
 ## How the three costs behave
 
@@ -138,7 +138,7 @@ A backtest should not charge 2026 rates in 2008, so two rules carry dates:
 - **STT on delivery** was 0.125% on each side from 1 Jun 2006 to 30 Jun 2012 and 0.1% outside those dates. These are the dates our research has used. We have not checked them against the Finance Acts that set them. Any different rate before June 2006 is not modelled.
 - **NSE's tick** was ₹0.05 for every stock until 9 Jun 2024. It then fell to ₹0.01 below ₹250, and from 15 Apr 2025 it follows a table of the price. The 2025 table comes from NSE circular [NSE/CMTR/67133](https://nsearchives.nseindia.com/content/circulars/CMTR67133.pdf) of 13 Mar 2025. The 2024 change comes from press and broker reports. The flat ₹0.05 before 2024 is an inference from NSE's own research for March 2004 and reports from just before June 2024, not a reading of every circular in between.
 
-The details sit in `india_cost_model.history.SOURCES`.
+The details sit in `indiatradecost.history.SOURCES`.
 
 ## Our own research
 
@@ -212,7 +212,7 @@ Plainly, this is a first measurement, not a settled one.
 To use your own coefficients, refit on your own recording and point the package at the result:
 
 ```bash
-export INDIA_COST_MODEL_CALIBRATION=/path/to/calibration.json
+export INDIATRADECOST_CALIBRATION=/path/to/calibration.json
 ```
 
 The fitting code and the format it expects are in [`fit/`](fit/README.md). You can also pass your own `y=` straight to `impact_share` or `leg_cost`.
@@ -235,7 +235,7 @@ The code is MIT licensed, in `LICENSE`.
 
 The fitted numbers in `calibration.json` are our own research and are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), in `LICENSE-DATA.md`. You may use them for anything, commercial or not, as long as you credit them, for example:
 
-> Fitted coefficients from india-cost-model by HERCULES, https://github.com/tarunn613/india-cost-model, licensed under CC BY 4.0.
+> Fitted coefficients from IndiaTradeCost by HERCULES, https://github.com/tarunn613/IndiaTradeCost, licensed under CC BY 4.0.
 
 The statutory rates belong to the exchanges, the regulator and the brokers that publish them. To cite the package itself, use the "Cite this repository" button on GitHub, which reads `CITATION.cff`.
 

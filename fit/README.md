@@ -35,17 +35,17 @@ Both files may be `.csv` or `.parquet`.
 ## Running the fits
 
 ```bash
-pip install "india-cost-model[fit]"
+pip install "IndiaTradeCost[fit]"
 
 python fit_spread.py books.csv liquidity.csv --out spread_fit.json
 python fit_impact.py books.csv liquidity.csv --out impact_fit.json
 python make_calibration.py spread_fit.json impact_fit.json --out calibration.json
 ```
 
-Point the package at your own file with the `INDIA_COST_MODEL_CALIBRATION` environment variable:
+Point the package at your own file with the `INDIATRADECOST_CALIBRATION` environment variable:
 
 ```bash
-export INDIA_COST_MODEL_CALIBRATION=/path/to/calibration.json
+export INDIATRADECOST_CALIBRATION=/path/to/calibration.json
 ```
 
 ## Trying it without a recording

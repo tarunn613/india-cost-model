@@ -1,7 +1,7 @@
 {
  "version": 1,
  "licence": "CC-BY-4.0, https://creativecommons.org/licenses/by/4.0/",
- "credit": "Fitted coefficients from india-cost-model by HERCULES, https://github.com/tarunn613/india-cost-model, licensed under CC BY 4.0.",
+ "credit": "Fitted coefficients from IndiaTradeCost by HERCULES, https://github.com/tarunn613/IndiaTradeCost, licensed under CC BY 4.0.",
  "measured_on": {
   "days": [
    "2026-11-11",

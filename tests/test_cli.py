@@ -10,7 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from india_cost_model.cli import main  # noqa: E402
+from indiatradecost.cli import main  # noqa: E402
 
 
 def run(*argv: str) -> tuple[int, str, str]:
@@ -43,6 +43,13 @@ class CliTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("28.48", out)
 
+    def test_the_command_calls_itself_by_its_own_name(self):
+        code, out, _ = run("--help")
+        self.assertEqual(code, 0)
+        self.assertTrue(out.startswith("usage: indiatradecost"), out[:60])
+        code, _, err = run("order", "futures", "buy", "100", "--venue", "BSE")
+        self.assertTrue(err.startswith("indiatradecost: "), err[:60])
+
     def test_bad_input(self):
         code, _, err = run("order", "futures", "buy", "100", "--venue", "BSE")
         self.assertEqual(code, 2)
@@ -55,7 +62,7 @@ class TradeTest(unittest.TestCase):
     ARGS = ("--median-day", "268.7cr", "--volatility", "0.018", "--price", "1500")
 
     def test_a_round_trip_matches_the_library(self):
-        from india_cost_model import Stock, round_trip_cost
+        from indiatradecost import Stock, round_trip_cost
 
         code, out, _ = run("trade", "200000", *self.ARGS, "--date", "2026-11-20")
         self.assertEqual(code, 0)

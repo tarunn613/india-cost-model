@@ -1,4 +1,4 @@
-"""The command line: india-trade-costs order|round-trip|expiry ..."""
+"""The command line: indiatradecost order|round-trip|expiry|trade|calibration ..."""
 
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             print(_trade_report(args, broker))
         except ValueError as err:
-            print(f"india-cost-model: {err}", file=sys.stderr)
+            print(f"indiatradecost: {err}", file=sys.stderr)
             return 2
         return 0
     try:
@@ -65,7 +65,7 @@ def main(argv: list[str] | None = None) -> int:
             side = "short" if args.short else "long"
             title = f"{side} option at expiry, intrinsic value Rs {value:,.2f}"
     except ValueError as err:
-        print(f"india-trade-costs: {err}", file=sys.stderr)
+        print(f"indiatradecost: {err}", file=sys.stderr)
         return 2
     print(_report(title, charges, value, broker.name))
     return 0
@@ -194,7 +194,7 @@ def _parser() -> argparse.ArgumentParser:
         help="depository debits on a delivery sale (default: 1)",
     )
     parser = argparse.ArgumentParser(
-        prog="india-trade-costs",
+        prog="indiatradecost",
         description="Brokerage, taxes and fees on an Indian equity, futures or options trade.",
     )
     sub = parser.add_subparsers(dest="command", required=True)

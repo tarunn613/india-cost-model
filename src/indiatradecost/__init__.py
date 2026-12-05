@@ -11,7 +11,7 @@ stock of a given size, and how far an order of a given size moves the price. The
 are not published. The fitted coefficients, their standard errors and the medians by size group
 are.
 
->>> from india_cost_model import ANGEL_ONE, Stock, round_trip, round_trip_cost
+>>> from indiatradecost import ANGEL_ONE, Stock, round_trip, round_trip_cost
 >>> round(round_trip("delivery", 150_000, 150_000, ANGEL_ONE).bps(150_000), 2)
 26.97
 >>> s = Stock(median_day=268.7e7, volatility=0.018, price=1_500.0)
