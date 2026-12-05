@@ -30,3 +30,15 @@ jobs:
           cd /tmp
           indiatradecost calibration
           indiatradecost trade 2L --median-day 268.7cr --volatility 0.018 --price 1500 --date 2026-11-20
+
+  fit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install the fit extra
+        run: python -m pip install --upgrade pip numpy pandas pyarrow
+      - name: Run every test, the fitting code's included
+        run: PYTHONPATH=src python -m unittest discover -s tests -v

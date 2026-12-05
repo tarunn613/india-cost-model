@@ -28,7 +28,7 @@ an older tariff. Check every date here before relying on it.
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 
 from .rates import RATES
 
@@ -63,9 +63,24 @@ SOURCES = {
 }
 
 
-def as_date(when: date | str) -> date:
-    """A date from a date or an ISO string such as "2026-11-20"."""
-    return when if isinstance(when, date) else date.fromisoformat(str(when))
+def as_date(when: date | datetime | str) -> date:
+    """The calendar date of a date, a datetime (a pandas Timestamp included) or a string such as
+    "2026-11-20", "2026-11-20T09:15" or "20261120"."""
+    if isinstance(when, datetime):
+        return when.date()
+    if isinstance(when, date):
+        return when
+    text = str(when).strip()
+    for parse in (
+        date.fromisoformat,
+        lambda s: datetime.fromisoformat(s).date(),
+        lambda s: datetime.strptime(s, "%Y%m%d").date(),
+    ):
+        try:
+            return parse(text)
+        except ValueError:
+            pass
+    raise ValueError(f"not a date: {when!r}; write it like 2026-11-20")
 
 
 def stt_delivery(when: date | str) -> float:

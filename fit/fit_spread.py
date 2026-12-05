@@ -31,6 +31,12 @@ TICKS = ((250.0, 0.01), (1000.0, 0.05), (5000.0, 0.10), (10000.0, 0.50), (20000.
 TOP_TICK = 5.0
 
 
+def ist(times: pd.Series) -> pd.Series:
+    """Times in IST: a time with a zone is converted, a time without one is taken as IST."""
+    t = pd.to_datetime(times)
+    return t.dt.tz_convert("Asia/Kolkata") if t.dt.tz is not None else t
+
+
 def read(path: Path) -> pd.DataFrame:
     """A .csv or .parquet file, or a folder of them read in name order."""
     if path.is_dir():
@@ -120,7 +126,9 @@ def predict(coef: dict, med, vol, price) -> np.ndarray:
 
 def liquidity_table(path: Path) -> pd.DataFrame:
     """The liquidity file, indexed by stock, with the names the fit uses."""
-    a = read(path).set_index("symbol")
+    a = read(path)
+    a["symbol"] = a["symbol"].astype(str)
+    a = a.set_index("symbol")
     a = a.rename(columns={"median_day": "value_med6", "volatility": "vol60"})
     if "group" not in a.columns:
         a["group"] = "all"
@@ -129,7 +137,8 @@ def liquidity_table(path: Path) -> pd.DataFrame:
 
 def run(books: pd.DataFrame, liquidity: pd.DataFrame, month: str | None = None) -> dict:
     books = books.copy()
-    books["time"] = pd.to_datetime(books["time"])
+    books["time"] = ist(books["time"])
+    books["symbol"] = books["symbol"].astype(str)
     days = sorted({str(d) for d in books["time"].dt.date})
     print(f"Spreads 1 of 3: the books of {len(days)} days", flush=True)
     per_day = []
@@ -203,7 +212,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--month", default=None, help="the month the liquidity figures are from")
     args = p.parse_args(argv)
     result = run(read(args.books), liquidity_table(args.liquidity), args.month)
-    args.out.write_text(json.dumps(result, indent=1) + "\n")
+    args.out.write_text(json.dumps(result, indent=1) + "\n", newline="\n")
     print(f"wrote {args.out}")
     return 0
 

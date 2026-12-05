@@ -10,11 +10,12 @@ open the fit explains about three quarters of the variation across stocks.
 
 The three figures a stock needs:
 
-- `median_day`: its median daily rupees traded, over six months;
+- `median_day`: its median daily rupees traded on NSE, over six months;
 - `volatility`: the standard deviation of its daily log returns, over sixty sessions, as a share;
 - `price`: its price in rupees.
 
-A fitted spread is never allowed below one tick, because the book cannot be tighter than that.
+Given a date, a fitted spread is never allowed below one tick, because the book cannot be
+tighter than that; the cost model always passes the trade's date.
 The cost model charges half the spread on each leg.
 """
 
@@ -23,20 +24,20 @@ from __future__ import annotations
 import math
 from datetime import date
 
-from .calibration import depth_fit, spread_fit
+from .calibration import _fit
 from .history import tick
 
 
 def spread_bps(median_day: float, volatility: float, price: float, window: str = "open") -> float:
     """The fitted spread in basis points of the price."""
-    return _predict(spread_fit(window)["coef"], median_day, volatility, price)
+    return _predict(_fit("spread", window)["coef"], median_day, volatility, price)
 
 
 def depth_rupees(
     median_day: float, volatility: float, price: float, window: str = "open"
 ) -> float:
     """The fitted rupees resting on the five levels of one side of the book."""
-    return _predict(depth_fit(window)["coef"], median_day, volatility, price)
+    return _predict(_fit("depth", window)["coef"], median_day, volatility, price)
 
 
 def spread_share(

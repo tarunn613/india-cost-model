@@ -86,8 +86,9 @@ RATES = Rates(
                 "Zerodha's charges pages on 6 Dec 2026."
             ),
             "ipft": (
-                "The investor protection fund levy, Rs 0.01 a crore on each side: NSE circular "
-                "NSE/FA/73061 and Angel One's charges pages."
+                "NSE's investor protection fund levy, Rs 0.01 a crore on each side of an NSE "
+                "order: NSE circular NSE/FA/73061 and Angel One's charges pages. BSE's own charge "
+                "is not modelled."
             ),
             "sebi": "SEBI's turnover fee, Rs 10 a crore on each side: Angel One's charges page.",
             "gst": (

@@ -33,26 +33,36 @@ the same Y and their own volatility and median day, which is an extrapolation we
 Second, this measures the market's own net buying, everybody's orders together, not one
 trader's large order worked over time. The square root rule was found on single large orders, and
 a slice worked through a window pays on average less than the move measured at the window's end.
-Charging the whole fitted move is therefore cautious rather than optimistic.
+That pulls the other way from the rule's shortfall on the largest orders in the sample, and
+which wins for a real order has not been measured. Past a tenth of the median day the shape was
+not checked, and impact_share warns.
 """
 
 from __future__ import annotations
 
 import math
+import warnings
 
-from .calibration import impact_fit
+# DEFAULT_MINUTES stays importable from here for code written against 0.2.0.
+from .calibration import DEFAULT_MINUTES as DEFAULT_MINUTES
+from .calibration import _impact
 
-DEFAULT_MINUTES = 30
-
-
-def coefficient(minutes: int = DEFAULT_MINUTES) -> float:
-    """Y at one window length."""
-    return float(impact_fit(minutes)["Y"])
+# The shape check bins net buying up to a tenth of a day; past that, the rule is extrapolated.
+LARGEST_CHECKED_SHARE = 0.1
 
 
-def standard_error(minutes: int = DEFAULT_MINUTES) -> float:
-    """The standard error of Y at one window length."""
-    return float(impact_fit(minutes)["se"])
+class ExtrapolationWarning(UserWarning):
+    """An order larger than any the impact fit's shape was checked on."""
+
+
+def coefficient(minutes: int | None = None) -> float:
+    """Y at one window length, by default the calibration's own."""
+    return float(_impact(minutes)["Y"])
+
+
+def standard_error(minutes: int | None = None) -> float:
+    """The standard error of Y at one window length, by default the calibration's own."""
+    return float(_impact(minutes)["se"])
 
 
 def impact_share(
@@ -60,16 +70,27 @@ def impact_share(
     median_day: float,
     volatility: float,
     *,
-    minutes: int = DEFAULT_MINUTES,
+    minutes: int | None = None,
     y: float | None = None,
 ) -> float:
     """The move an order of value rupees makes, as a share of the price.
 
-    Pass your own `y` to charge a coefficient of your own, fitted on your own fills.
+    `minutes` picks the window, by default the calibration's own. Pass your own `y` to charge a
+    coefficient of your own, fitted on your own fills. An order above a tenth of the stock's
+    median day raises an ExtrapolationWarning, because the fit's shape was not checked there.
     """
     _check(value, median_day, volatility)
+    if y is not None and (not math.isfinite(y) or y < 0):
+        raise ValueError(f"y must be a finite number, zero or more, not {y!r}")
     if value == 0:
         return 0.0
+    if value / median_day > LARGEST_CHECKED_SHARE:
+        warnings.warn(
+            f"an order of {value / median_day:.0%} of the median day is beyond the largest "
+            f"orders the impact fit was checked on ({LARGEST_CHECKED_SHARE:.0%} of a day)",
+            ExtrapolationWarning,
+            stacklevel=2,
+        )
     coef = coefficient(minutes) if y is None else float(y)
     return coef * volatility * math.sqrt(value / median_day)
 
@@ -80,3 +101,8 @@ def _check(value: float, median_day: float, volatility: float) -> None:
     for name, v in (("median_day", median_day), ("volatility", volatility)):
         if not math.isfinite(v) or v <= 0:
             raise ValueError(f"{name} must be a finite number above zero, not {v!r}")
+    if volatility > 1:
+        raise ValueError(
+            "volatility is a daily share, so 0.02 means 2% a day; "
+            f"{volatility!r} looks like a percentage"
+        )

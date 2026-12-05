@@ -2,10 +2,10 @@
 
 The coefficients that ship with the package were fitted on 17 sessions of our own recording of the NSE order book, from 11 Nov to 4 Dec 2026. This folder holds the code that produced them, changed only to read plain files instead of our recorder's folders.
 
-On 6 Dec 2026 we ran these three scripts on that recording. Both fits matched our internal ones in every field, and `make_calibration.py`, with `about-indiatradecost.json`, wrote the shipped calibration file byte for byte:
+On 6 Dec 2026 we ran these three scripts on that recording, for version 0.2.1: the books of all 500 recorded stocks for the spread, and the updates of the 100 large caps alone for the impact. Both fits matched our internal ones in every field, as did the day by day fit, and `make_calibration.py`, with `about-indiatradecost.json`, wrote the shipped calibration file byte for byte:
 
 ```
-sha256 37fc2e18d6d4822b07e31d89df122147eac8295de67254c45bd98b65f5443b90  src/indiatradecost/calibration.json
+sha256 66d243f94da861d49a38ad518748473f9bf484ac51fce96cfaa00b323748bd95  src/indiatradecost/calibration.json
 ```
 
 The recording itself is not published. If you record the book yourself, the same code fits the same model to your own days and stocks.
@@ -18,7 +18,7 @@ Run the scripts from a clone of this repository, in this folder:
 pip install "IndiaTradeCost[fit]"
 ```
 
-Each input may be a `.csv` or `.parquet` file, or a folder of them read in name order. A `time` with a time zone is converted to IST; a `time` without one is taken to be IST already.
+Each input may be a `.csv` or `.parquet` file, or a folder of them read in name order; a day split across several files is gathered back together. A `time` with a time zone is converted to IST; a `time` without one is taken to be IST already.
 
 ### Books, for the spread: one row for each stock at each snapshot
 
@@ -41,14 +41,16 @@ A snapshot a minute is enough. A file without the deeper levels still fits the s
 | `last_price` | the last traded price |
 | `volume` | the day's traded shares so far, counting up |
 
-A rise in `volume` between two updates of a stock is read as one trade of that many shares at `last_price`, so the more often you record, the closer this comes to every trade. Updates of one stock at the same instant must stay in the order they were recorded. A books file that holds these columns serves too, more coarsely. One file a day is easiest; the script reads one file at a time.
+A rise in `volume` between two updates of a stock is read as one trade of that many shares at `last_price`, so the more often you record, the closer this comes to every trade. Updates of one stock at the same instant must stay in the order they were recorded. A books file that holds these columns serves too, more coarsely.
+
+The impact fit fits every stock it is given. Ours was given the updates of the 100 largest stocks by market value alone, so to repeat it, cut your updates to the stocks you want Y for before running it.
 
 ### Liquidity: one row for each stock
 
 | Column | What it holds |
 |---|---|
 | `symbol` | the stock |
-| `median_day` | its median daily rupees traded, over the six months before the recording |
+| `median_day` | its median daily rupees traded on the exchange you recorded, over the six months before the recording; ours is NSE alone |
 | `volatility` | the standard deviation of its daily log returns over sixty sessions, as a share |
 | `group` | optional, any label for the summary table, such as a size band |
 
@@ -56,11 +58,11 @@ A rise in `volume` between two updates of a stock is read as one trade of that m
 
 ```bash
 python fit_spread.py books/ liquidity.csv --month 2026-10 --out spread_fit.json
-python fit_impact.py updates/ liquidity.csv --out impact_fit.json
+python fit_impact.py updates/ liquidity.csv --out impact_fit.json --by-day by_day.json
 python make_calibration.py spread_fit.json impact_fit.json --about about.json --out calibration.json
 ```
 
-`--month` records which month your liquidity figures come from. `about.json` holds the words that describe your recording, such as the venue, the book and the stocks, and, for a file you publish, its licence and credit line. `about-indiatradecost.json` is ours. Leave `--about` out for plain defaults.
+`--month` records which month your liquidity figures come from. `--by-day` also fits Y on each day alone and prints the standard error that the day to day spread implies, which is wider than the stock day clustered one when some days move every stock together. `about.json` holds the words that describe your recording, such as the venue, the book and the stocks, and, for a file you publish, its licence and credit line. `about-indiatradecost.json` is ours. Leave `--about` out for plain defaults.
 
 Then point the package at your file:
 
@@ -93,6 +95,6 @@ and the same for log(depth). Two windows are fitted: the opening quarter hour, 0
 
     move / volatility = Y x sign(net buying) x sqrt(|net buying| / median day)
 
-by least squares through zero, with each stock day as one cluster for the standard error. The shape is reported in twenty bins of the traded share of a day, from a millionth to a tenth, each with fifty windows or more. A log log slope near 0.5 is the square root rule.
+by least squares through zero, with each stock day as one cluster for the standard error. That standard error treats days as independent of each other across stocks; the day by day fit shows how much wider it is when they are not. The shape is reported in twenty bins of the traded share of a day, from a millionth to a tenth, each with fifty windows or more. A log log slope near 0.5 is the square root rule.
 
 One limit worth repeating. This measures the whole market's net buying, not one trader's order worked over time, and a slice worked through a window pays on average less than the move measured at the window's end.

@@ -63,7 +63,10 @@ class TestLegCost(unittest.TestCase):
         self.assertGreater(big.bps(), small.bps())
 
     def test_impact_is_the_largest_part_of_a_very_big_order(self):
-        c = leg_cost(LARGE, 50_00_00_000, "buy", when=DAY)
+        from indiatradecost.impact import ExtrapolationWarning
+
+        with self.assertWarns(ExtrapolationWarning):
+            c = leg_cost(LARGE, 50_00_00_000, "buy", when=DAY)
         self.assertGreater(c.impact, c.charges.total)
         self.assertGreater(c.impact, c.spread)
 

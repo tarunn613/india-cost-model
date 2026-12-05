@@ -29,7 +29,7 @@
   "stocks_in_the_spread_fit": 498,
   "impact_fitted_on": "the 100 large caps only, 1700 stock days; using it for smaller stocks is an extrapolation",
   "stock_days_in_the_impact_fit": 1700,
-  "median_day": "each stock's median daily rupees traded over the six months before the recording",
+  "median_day": "each stock's median daily rupees traded on NSE over the six months before the recording",
   "volatility": "the standard deviation of its daily log returns over the last sixty sessions",
   "liquidity_figures_month": "2026-10",
   "note": "Measured on our own recording of the NSE order book, taken from Angel One's market data feed. The recorded books and ticks are not published. These fitted coefficients and group medians are."

@@ -6,7 +6,7 @@
  "universe": "the month's 500 most traded stocks on NSE, by rupees traded",
  "groups": "by market value rank: large 1 to 100, mid 101 to 250, small 251 to 500, and outside 500 for stocks traded heavily enough to be recorded but ranked below 500 by market value",
  "impact_fitted_on": "the 100 large caps only, {stock_days} stock days; using it for smaller stocks is an extrapolation",
- "median_day": "each stock's median daily rupees traded over the six months before the recording",
+ "median_day": "each stock's median daily rupees traded on NSE over the six months before the recording",
  "volatility": "the standard deviation of its daily log returns over the last sixty sessions",
  "note": "Measured on our own recording of the NSE order book, taken from Angel One's market data feed. The recorded books and ticks are not published. These fitted coefficients and group medians are.",
  "default_minutes": 30

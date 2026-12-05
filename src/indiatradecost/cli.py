@@ -7,9 +7,16 @@ import sys
 from datetime import date
 
 from .brokers import BROKERS
-from .calibration import by_group, calibration_file, fitted_minutes, impact_fit, measured_on, own_file
+from .calibration import (
+    by_group,
+    calibration_file,
+    default_minutes,
+    fitted_minutes,
+    impact_fit,
+    measured_on,
+    own_file,
+)
 from .charges import SEGMENTS, SIDES, Charges, expiry, order, round_trip
-from .impact import DEFAULT_MINUTES
 from .model import Stock, leg_cost, round_trip_cost
 from .rates import RATES
 
@@ -27,48 +34,46 @@ LINES = (
 
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
-    if args.command == "calibration":
-        print(_calibration_report())
-        return 0
-    broker = BROKERS[args.broker]
-    if args.command == "trade":
-        try:
-            print(_trade_report(args, broker))
-        except ValueError as err:
-            print(f"indiatradecost: {err}", file=sys.stderr)
-            return 2
-        return 0
     try:
-        if args.command == "order":
-            value = args.value
-            charges = order(
-                args.segment, args.side, value, broker, venue=args.venue, dp_debits=args.dp_debits
-            )
-            title = f"{args.segment} {args.side} of Rs {value:,.2f} on {args.venue}"
-        elif args.command == "round-trip":
-            value = args.buy_value
-            charges = round_trip(
-                args.segment,
-                args.buy_value,
-                args.sell_value,
-                broker,
-                venue=args.venue,
-                dp_debits=args.dp_debits,
-            )
-            title = (
-                f"{args.segment} round trip, bought for Rs {args.buy_value:,.2f} and sold for "
-                f"Rs {args.sell_value:,.2f}, on {args.venue}"
-            )
+        if args.command == "calibration":
+            print(_calibration_report())
+        elif args.command == "trade":
+            print(_trade_report(args, BROKERS[args.broker]))
         else:
-            value = args.intrinsic_value
-            charges = expiry(value, broker, long=not args.short)
-            side = "short" if args.short else "long"
-            title = f"{side} option at expiry, intrinsic value Rs {value:,.2f}"
-    except ValueError as err:
+            print(_charges_report(args, BROKERS[args.broker]))
+    except (ValueError, OSError) as err:
         print(f"indiatradecost: {err}", file=sys.stderr)
         return 2
-    print(_report(title, charges, value, broker.name))
     return 0
+
+
+def _charges_report(args, broker) -> str:
+    if args.command == "order":
+        value = args.value
+        charges = order(
+            args.segment, args.side, value, broker, venue=args.venue, dp_debits=args.dp_debits
+        )
+        title = f"{args.segment} {args.side} of Rs {value:,.2f} on {args.venue}"
+    elif args.command == "round-trip":
+        value = args.buy_value
+        charges = round_trip(
+            args.segment,
+            args.buy_value,
+            args.sell_value,
+            broker,
+            venue=args.venue,
+            dp_debits=args.dp_debits,
+        )
+        title = (
+            f"{args.segment} round trip, bought for Rs {args.buy_value:,.2f} and sold for "
+            f"Rs {args.sell_value:,.2f}, on {args.venue}"
+        )
+    else:
+        value = args.intrinsic_value
+        charges = expiry(value, broker, long=not args.short)
+        side = "short" if args.short else "long"
+        title = f"{side} option at expiry, intrinsic value Rs {value:,.2f}"
+    return _report(title, charges, value, broker.name)
 
 
 def _report(title: str, charges: Charges, value: float, broker: str) -> str:
@@ -86,13 +91,16 @@ def _report(title: str, charges: Charges, value: float, broker: str) -> str:
 
 
 def _trade_report(args, broker) -> str:
+    if not args.value > 0:
+        raise ValueError("value must be a number of rupees above zero")
     stock = Stock(median_day=args.median_day, volatility=args.volatility, price=args.price)
+    minutes = default_minutes() if args.minutes is None else args.minutes
     shared = {
         "when": args.date,
         "broker": broker,
         "segment": args.segment,
         "window": args.window,
-        "minutes": args.minutes,
+        "minutes": minutes,
     }
     if args.side:
         cost = leg_cost(stock, args.value, args.side, **shared)
@@ -119,10 +127,13 @@ def _trade_report(args, broker) -> str:
     rows += [
         f"  {'Total':<18}{cost.total:>14,.2f}{cost.bps():>10.2f} bps",
         "",
-        f"Charges from published rates in force from {RATES.in_force_from}.",
+        (
+            f"Charges from today's published rates, in force from {RATES.in_force_from}, with "
+            f"the delivery tax in force on {args.date}."
+        ),
         (
             f"Spread and impact from {_whose()} on {_sessions()}, "
-            f"at a {args.minutes} minute window."
+            f"at a {minutes} minute window."
         ),
     ]
     return "\n".join(rows)
@@ -165,8 +176,9 @@ def _calibration_report() -> str:
     rows.append(f"  {'Minutes':<10}{'Y':>8}{'Std error':>12}{'Windows':>10}")
     for minutes in fitted_minutes():
         f = impact_fit(minutes)
-        rows.append(f"  {minutes:<10}{f['Y']:>8.3f}{f['se']:>12.3f}{f['windows']:>10,}")
-    rows += ["", f"The default window is {DEFAULT_MINUTES} minutes."]
+        n = f"{f['windows']:,}" if isinstance(f.get("windows"), int) else ""
+        rows.append(f"  {minutes:<10}{f['Y']:>8.3f}{f['se']:>12.3f}{n:>10}")
+    rows += ["", f"The default window is {default_minutes()} minutes."]
     if not own_file():
         rows.append("The recorded books and ticks behind these fits are not published.")
     if calibration_file().get("credit"):
@@ -233,7 +245,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     one.add_argument("side", choices=SIDES)
     one.add_argument(
-        "value", type=float, help="rupees: price times quantity, or premium times units"
+        "value", type=_rupees, help="rupees: price times quantity, or premium times units"
     )
     both = sub.add_parser(
         "round-trip",
@@ -241,15 +253,15 @@ def _parser() -> argparse.ArgumentParser:
         help="a buy and a sell",
         description="Charges on a buy and a sell.",
     )
-    both.add_argument("buy_value", type=float, help="rupees paid on the buy")
-    both.add_argument("sell_value", type=float, help="rupees received on the sell")
+    both.add_argument("buy_value", type=_rupees, help="rupees paid on the buy")
+    both.add_argument("sell_value", type=_rupees, help="rupees received on the sell")
     end = sub.add_parser(
         "expiry",
         parents=[common],
         help="an index option left to expire",
         description="Charges on an index option left to expire, exercised or assigned.",
     )
-    end.add_argument("intrinsic_value", type=float, help="rupees in the money times units, or 0")
+    end.add_argument("intrinsic_value", type=_rupees, help="rupees in the money times units, or 0")
     end.add_argument("--short", action="store_true", help="the writer's side: no STT")
     whole = sub.add_parser(
         "trade",
@@ -265,7 +277,7 @@ def _parser() -> argparse.ArgumentParser:
         "--median-day",
         type=_rupees,
         required=True,
-        help="the stock's median daily rupees traded over six months, e.g. 268.7cr",
+        help="the stock's median daily rupees traded on NSE over six months, e.g. 268.7cr",
     )
     whole.add_argument(
         "--volatility",
@@ -292,8 +304,8 @@ def _parser() -> argparse.ArgumentParser:
     whole.add_argument(
         "--minutes",
         type=int,
-        default=DEFAULT_MINUTES,
-        help=f"the impact window in minutes (default: {DEFAULT_MINUTES})",
+        default=None,
+        help="the impact window in minutes (default: the calibration's own, 30 for ours)",
     )
     sub.add_parser(
         "calibration",

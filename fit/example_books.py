@@ -66,7 +66,7 @@ def build(seed: int = 1) -> tuple[pd.DataFrame, pd.DataFrame]:
                 if rng.random() < SIGN_FLIPS:
                     sign = -sign
                 rupees = rupees_a_minute * rng.uniform(0.3, 2.0)
-                # planted rule two: the square root rule at PLANTED_Y, plus noise
+                # planted rule two: FLOW_IMPACT_A_MINUTE times the square root rule, plus noise
                 move = FLOW_IMPACT_A_MINUTE * volatility[i] * sign * np.sqrt(rupees / median_day[i])
                 move += rng.normal(0, NOISE * volatility[i] / np.sqrt(MINUTES))
                 price = max(price * float(np.exp(move)), 1.0)

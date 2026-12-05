@@ -153,8 +153,10 @@ class InputTest(unittest.TestCase):
             expiry(-1.0, ANGEL_ONE, long=True)
 
     def test_zero_value(self):
+        # an order worth nothing is no order: no brokerage, no fee
         c = order("futures", "buy", 0.0, ANGEL_ONE)
-        self.assertAlmostEqual(c.total, 23.6)
+        self.assertEqual(c.total, 0.0)
+        self.assertEqual(c.bps(0.0), 0.0)
 
 
 class ChargesTest(unittest.TestCase):

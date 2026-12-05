@@ -36,7 +36,7 @@ from .model import Cost, Stock, leg_cost, round_trip_cost
 from .rates import CRORE, RATES, Rates
 from .spread import depth_rupees, half_spread_share, spread_bps, spread_share
 
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 
 __all__ = [
     "ANGEL_ONE",

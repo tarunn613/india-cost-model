@@ -28,18 +28,12 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from fit_spread import liquidity_table
+from fit_spread import ist, liquidity_table
 
 WINDOWS = (1, 5, 15, 30, 60, 120, 360)
 OPEN, CLOSE = 9 * 60 + 15, 15 * 60 + 15  # minutes from midnight, IST
 BINS = np.logspace(-6, -1, 21)
 NEEDED = ["time", "symbol", "bid1", "ask1", "last_price", "volume"]
-
-
-def ist(times: pd.Series) -> pd.Series:
-    """Times in IST: a time with a zone is converted, a time without one is taken as IST."""
-    t = pd.to_datetime(times)
-    return t.dt.tz_convert("Asia/Kolkata") if t.dt.tz is not None else t
 
 
 def clock(t: pd.DataFrame) -> np.ndarray:
@@ -133,7 +127,7 @@ def fit_one(w: pd.DataFrame) -> dict:
     Y = sy / ss
     # clustered standard error, a cluster being one stock on one day
     e = y - Y * s
-    cl = pd.DataFrame({"c": w["symbol"] + w["day"], "se": s * e}).groupby("c")["se"].sum()
+    cl = pd.DataFrame({"c": w["symbol"].astype(str) + w["day"], "se": s * e}).groupby("c")["se"].sum()
     se = float(np.sqrt((cl**2).sum()) / ss)
     # the shape, in bins of |Q| / median day
     ax = np.abs(w["x"].to_numpy())
@@ -176,20 +170,44 @@ def day_files(path: Path) -> list[Path]:
 
 def read_one(path: Path) -> pd.DataFrame:
     t = pd.read_parquet(path, columns=NEEDED) if path.suffix == ".parquet" else pd.read_csv(path)
-    return t[NEEDED]
+    t = t[NEEDED]
+    t["time"] = ist(t["time"])
+    t["symbol"] = t["symbol"].astype(str)
+    return t
 
 
 def days_of(path: Path):
-    """Each day's updates in turn, sorted by stock and then time. Updates of one stock at the
-    same instant keep their order in the file, which should be the order they were recorded."""
-    for f in day_files(path):
-        t = read_one(f)
-        t["time"] = ist(t["time"])
-        for day, d in t.groupby(t["time"].dt.date.astype(str), sort=True):
-            yield day, d.sort_values(["symbol", "time"], kind="mergesort")
+    """Each day's updates in turn, sorted by stock and then time, a day's rows gathered from
+    every file that holds some of them. Updates of one stock at the same instant keep their
+    order in the files, read in name order, which should be the order they were recorded."""
+    files = day_files(path)
+    holds: dict[str, list[Path]] = {}
+    for f in files:
+        times = ist(pd.read_parquet(f, columns=["time"])["time"]) if f.suffix == ".parquet" else ist(
+            pd.read_csv(f, usecols=["time"])["time"]
+        )
+        for day in sorted(set(times.dt.date.astype(str))):
+            holds.setdefault(day, []).append(f)
+    for day in sorted(holds):
+        parts = [read_one(f) for f in holds[day]]
+        t = parts[0] if len(parts) == 1 else pd.concat(parts, ignore_index=True)
+        t = t[t["time"].dt.date.astype(str) == day]
+        yield day, t.sort_values(["symbol", "time"], kind="mergesort")
 
 
-def run(path: Path, liquidity: pd.DataFrame, minutes: tuple[int, ...] = WINDOWS) -> dict:
+def by_day(w: pd.DataFrame, minutes: tuple[int, ...] = (5, 30, 60)) -> dict:
+    """Y fitted on each day alone, from the fit's windows: how steady it is from day to day."""
+    out = {}
+    for day, g in w.groupby("day"):
+        out[day] = {}
+        for L in minutes:
+            f = fit_one(g[g["minutes"] == L])
+            out[day][str(L)] = {k: v for k, v in f.items() if k != "shape"}
+    return out
+
+
+def run(path: Path, liquidity: pd.DataFrame, minutes: tuple[int, ...] = WINDOWS,
+        keep_windows: bool = False):
     print("Impact 1 of 3: signed trades and windows, day by day", flush=True)
     allw, days = [], []
     for day, t in days_of(path):
@@ -222,7 +240,8 @@ def run(path: Path, liquidity: pd.DataFrame, minutes: tuple[int, ...] = WINDOWS)
             f"log log slope {f['log_log_slope']}",
             flush=True,
         )
-    return {"days": days, "windows_minutes": list(minutes), "fits": fits}
+    result = {"days": days, "windows_minutes": list(minutes), "fits": fits}
+    return (result, w) if keep_windows else result
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -231,10 +250,28 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("liquidity", type=Path)
     p.add_argument("--out", type=Path, default=Path("impact_fit.json"))
     p.add_argument("--minutes", type=int, nargs="+", default=list(WINDOWS))
+    p.add_argument(
+        "--by-day",
+        type=Path,
+        default=None,
+        help="also fit Y on each day alone, at 5, 30 and 60 minutes, and write it here",
+    )
     args = p.parse_args(argv)
-    result = run(args.updates, liquidity_table(args.liquidity), tuple(args.minutes))
-    args.out.write_text(json.dumps(result, indent=1) + "\n")
+    result, w = run(args.updates, liquidity_table(args.liquidity), tuple(args.minutes), True)
+    args.out.write_text(json.dumps(result, indent=1) + "\n", newline="\n")
     print(f"wrote {args.out}")
+    if args.by_day:
+        days = by_day(w, tuple(m for m in (5, 30, 60) if m in args.minutes))
+        args.by_day.write_text(json.dumps(days, indent=1) + "\n", newline="\n")
+        ys = [d["30"]["Y"] for d in days.values() if "30" in d]
+        if len(ys) > 1:
+            mean = sum(ys) / len(ys)
+            sd = (sum((y - mean) ** 2 for y in ys) / (len(ys) - 1)) ** 0.5
+            print(
+                f"  Y at 30 min day by day: {min(ys):.3f} to {max(ys):.3f}; their spread over "
+                f"the square root of {len(ys)} days gives a standard error of {sd / len(ys) ** 0.5:.4f}"
+            )
+        print(f"wrote {args.by_day}")
     return 0
 
 

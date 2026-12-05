@@ -40,8 +40,8 @@ class Charges:
         return sum(getattr(self, f.name) for f in fields(self))
 
     def bps(self, value: float) -> float:
-        """The total in basis points of value."""
-        return self.total / value * 1e4
+        """The total in basis points of value: 0 for nothing charged on nothing."""
+        return _bps(self.total, value)
 
     def as_dict(self) -> dict[str, float]:
         out = asdict(self)
@@ -75,18 +75,21 @@ def order(
 
     segment is "delivery", "intraday", "futures" or "options", and side is "buy" or "sell".
     value is the price times the quantity; for options it is the premium times the units (lots
-    times the lot size). venue is "NSE", or "BSE" for index options. dp_debits counts the
-    depository charges on a delivery sale, one by default. Angel One's page says it charges per
-    scrip per transaction, so a second sale of the same stock on the same day is charged again
-    there; pass 0 only for a broker that charges once a stock a day.
+    times the lot size). venue is "NSE", or "BSE" for index options; NSE's investor protection
+    levy is charged on NSE orders only. dp_debits sets how many depository charges a delivery sale
+    carries, one by default: Angel One's page says "per scrip per transaction" without saying
+    whether two sales of one stock on a day count once or twice. An order worth nothing is no
+    order, and costs nothing.
     """
     _check(segment, side, value, venue, rates)
     if dp_debits < 0:
         raise ValueError("dp_debits cannot be negative")
+    if value == 0:
+        return Charges()
     buy = side == "buy"
     brokerage = getattr(broker, segment)(value)
     exchange = rates.exchange[venue][_EXCHANGE_SEGMENT[segment]] * value
-    ipft = rates.ipft * value
+    ipft = rates.ipft * value if venue == "NSE" else 0.0
     sebi = rates.sebi * value
     stt = _stt(segment, buy, rates) * value
     stamp = _stamp(segment, rates) * value if buy else 0.0
@@ -137,6 +140,14 @@ def _check(segment: str, side: str, value: float, venue: str, rates: Rates) -> N
         raise ValueError("value must be a finite number of rupees, zero or more")
     if _EXCHANGE_SEGMENT[segment] not in rates.exchange.get(venue, {}):
         raise ValueError(f"no {venue} rate for {segment}; BSE is covered for index options only")
+
+
+def _bps(total: float, value: float) -> float:
+    if value == 0:
+        if total == 0:
+            return 0.0
+        raise ValueError("basis points of a value of nothing are not defined")
+    return total / value * 1e4
 
 
 def _stt(segment: str, buy: bool, rates: Rates) -> float:

@@ -4,9 +4,9 @@ What a trade really costs on the Indian stock market: the brokerage, taxes and f
 
 The package keeps two kinds of number strictly apart.
 
-**Published rates.** Brokerage, securities transaction tax (STT), exchange charges, the investor protection levy, the SEBI fee, stamp duty, GST and depository charges. Anyone can check these. Every rate in the package carries the circular or page it was read from and the date it was read.
+**Published rates.** Brokerage, securities transaction tax (STT), exchange charges, the investor protection levy, the SEBI fee, stamp duty, GST and depository charges. Anyone can check these. Every current rate in the package carries the circular or page it was read from and the date it was read, and the rules for past dates say how sure each date is.
 
-**Our own research.** How wide the order book is for a stock of a given size, and how far an order of a given size moves the price. Nobody publishes these for India, so we measured them on our own recording of the NSE order book over 17 sessions, from 11 Nov to 4 Dec 2026. We publish the fitted coefficients, their standard errors, the summary medians by size group and the code that produced them, which reads plain files and, run on our recording, rebuilds the shipped calibration file byte for byte. We do not publish the recorded books or ticks.
+**Our own research.** How wide the order book is for a stock of a given size, and how far an order of a given size moves the price. We know of no public model of them for Indian stocks that applies to an order of any size, so we measured them on our own recording of the NSE order book over 17 sessions, from 11 Nov to 4 Dec 2026. We publish the fitted coefficients, their standard errors, the summary medians by size group and the code that produced them, which reads plain files and, run on our recording, rebuilds the shipped calibration file byte for byte. We do not publish the recorded books or ticks.
 
 Python 3.10 or newer. No dependencies.
 
@@ -39,7 +39,7 @@ round(cost.impact, 2)          # 52.29    the move your own order makes
 round(cost.bps(), 2)           # 32.16    all of it, in basis points of one side
 ```
 
-`when` dates the trade, which sets the tax and NSE's tick size for that day, so the same call prices a trade in 2009 correctly. Each result splits its cost three ways, and `cost.as_dict()` lists every line.
+`when` dates the trade. It sets NSE's tick and, with the default rates, the delivery tax of that day. Every other charge stays at today's rates, so an older trade is priced only partly at its own date's rates; see [Rates for past dates](#rates-for-past-dates). Each result splits its cost three ways, and `cost.as_dict()` lists every line.
 
 ## From the command line
 
@@ -57,7 +57,7 @@ Stock: median day Rs 268.7 crore, daily volatility 1.80%, price Rs 1,500.00
   Impact                     52.29      2.61 bps
   Total                     643.16     32.16 bps
 
-Charges from published rates in force from 2026-04-01.
+Charges from today's published rates, in force from 2026-04-01, with the delivery tax in force on 2026-11-20.
 Spread and impact from our own fit on 17 recorded sessions, 2026-11-11 to 2026-12-04, at a 30 minute window.
 ```
 
@@ -72,19 +72,19 @@ indiatradecost order options buy 6500 --venue BSE
 indiatradecost expiry 3250 --short
 ```
 
-And `indiatradecost calibration` prints what the model was fitted on, with every coefficient.
+And `indiatradecost calibration` prints what the model was fitted on, the spread by size group and Y by window. Every coefficient is in `calibration.json`.
 
 ## How the three costs behave
 
 One leg of an order worth `value` rupees costs
 
 ```
-published charges at that order's own size, at the rates of its date
+published charges at that order's own size, with the delivery tax of its date
 + value × half the fitted spread
 + value × Y × daily volatility × √(value / median day)
 ```
 
-Each part grows differently with the order, which is why the package keeps them apart. Charges are heavy on small orders, because of the brokerage minimum and the flat depository fee. The spread is a fixed share of whatever you trade. Impact grows with the square root of the order, so it is negligible on a small order and the largest cost on a big one.
+Each part grows differently with the order, which is why the package keeps them apart. Charges are heavy on small orders, mostly because the depository fee is a flat ₹23.60 on every sale, GST included. The spread is a fixed share of whatever you trade. Impact grows with the square root of the order, so it is negligible on a small order and the largest cost on a big one.
 
 The example stock above, bought and sold on the same terms at five sizes:
 
@@ -96,7 +96,7 @@ The example stock above, bought and sold on the same terms at five sizes:
 | ₹1 crore | ₹22,318.92 | ₹3,755.23 | ₹18,487.47 | ₹44,561.63 | 44.56 |
 | ₹10 crore | ₹2,22,552.00 | ₹37,552.31 | ₹5,84,625.28 | ₹8,44,729.59 | 84.47 |
 
-The cheapest size in basis points sits in the middle. Below it you pay for the brokerage minimum, and above it you pay for your own footprint.
+The cheapest size in basis points sits in the middle. Below it you pay for the flat depository fee, and above it for your own footprint. The ₹10 crore row is 3.7% of the example stock's median day, a size at which the fitted rule may understate the move; see [The impact](#the-impact).
 
 ## Published rates
 
@@ -116,7 +116,7 @@ Sources:
 1. NSE circular [NSE/FA/73061](https://nsearchives.nseindia.com/content/circulars/FA73061.pdf) of 27 Feb 2026, for the cash market's exchange charge and the IPFT levy from 1 Mar 2026.
 2. Angel One's [pricing](https://www.angelone.in/pricing) and [exchange transaction charges](https://www.angelone.in/exchange-transaction-charges) pages, read 22 Oct to 1 Nov 2026, for STT, stamp duty, the futures and options exchange charges, the SEBI fee and GST.
 3. Zerodha's [charges page](https://zerodha.com/charges/), read 31 Oct 2026, which agrees on the futures rates.
-4. The higher futures and options STT from 1 Apr 2026 follows the Union Budget of 1 Feb 2026, as reported, for example, in [PRS India's analysis](https://prsindia.org/budgets/parliament/union-budget-2026-27-analysis). We could not open the Finance Act's text itself.
+4. The higher futures and options STT follows the Union Budget of 1 Feb 2026. [PRS India's analysis](https://prsindia.org/budgets/parliament/union-budget-2026-27-analysis) confirms the new rates. The start date of 1 Apr 2026 is as reported in the press, and we could not open the Finance Act's text itself.
 
 The same sources sit in `RATES.sources`.
 
@@ -129,13 +129,13 @@ Brokerage and depository charges belong to each broker, so every call names one.
 | `ANGEL_ONE` | 0.1% of the order, at most ₹20 and at least ₹5 | ₹20 an order | ₹20 | ₹20 a stock on each sale, plus GST |
 | `NO_BROKERAGE` | none | none | none | none |
 
-`ANGEL_ONE` holds Angel One's published rates for individual accounts, read on angelone.in: cash on 22 and 27 Oct 2026, futures on 31 Oct 2026 and options on 1 Nov 2026, all checked again on 6 Dec 2026. Its page gives the depository charge as ₹20 per scrip per transaction, on the sell side of a delivery trade only, so a second sale of the same stock on the same day is charged again. `dp_debits` counts these charges on a sale, one by default.
+`ANGEL_ONE` holds Angel One's published rates for individual accounts, read on angelone.in: cash on 22 and 27 Oct 2026, futures on 31 Oct 2026 and options on 1 Nov 2026, all checked again on 6 Dec 2026. Its page gives the depository charge as ₹20 "per scrip per transaction", on the sell side of a delivery trade only, and its fee table bills it per ISIN debit. Neither says whether two sales of the same stock on one day are charged once or twice. `dp_debits` sets how many charges a sale carries, one by default. Angel One also says its brokerage never exceeds the maximum the exchanges and SEBI permit; this preset does not apply that cap, which matters only on very small orders.
 
 ### Rates for past dates
 
 A backtest should not charge 2026 rates in 2008, so two rules carry dates:
 
-- **STT on delivery** was 0.125% on each side from 1 Jun 2006 to 30 Jun 2012 and 0.1% outside those dates. These are the dates our research has used. We have not checked them against the Finance Acts that set them. Any different rate before June 2006 is not modelled.
+- **STT on delivery** was 0.125% on each side from 1 Jun 2006 to 30 Jun 2012 and is 0.1% since. These are the dates our research has used. We have not checked them against the Finance Acts that set them. Before 1 Jun 2006 the package also charges 0.1%, which is wrong for trades before the tax began on 1 Oct 2004 and for any different rate it carried before June 2006; neither is modelled.
 - **NSE's tick** was ₹0.05 for every stock until 9 Jun 2024. It then fell to ₹0.01 below ₹250, and from 15 Apr 2025 it follows a table of the price. The 2025 table comes from NSE circular [NSE/CMTR/67133](https://nsearchives.nseindia.com/content/circulars/CMTR67133.pdf) of 13 Mar 2025. The 2024 change comes from press and broker reports. The flat ₹0.05 before 2024 is an inference from NSE's own research for March 2004 and reports from just before June 2024, not a reading of every circular in between.
 
 The details sit in `indiatradecost.history.SOURCES`.
@@ -146,7 +146,7 @@ The details sit in `indiatradecost.history.SOURCES`.
 
 We recorded the NSE order book for the month's 500 most traded stocks, by rupees traded, from Angel One's market data feed, over the 17 sessions from 11 Nov to 4 Dec 2026; 24 Nov was a market holiday. The recording kept every update the feed sent: the best five bids and offers with their quantities, the last trade price and the day's traded volume. The spread fit reads the book once a minute. The impact fit reads every update and treats each rise in the day's volume as a trade at the last price, so several trades between two updates count as one.
 
-Stocks are grouped by market value rank: large 1 to 100, mid 101 to 250 and small 251 to 500. "Outside 500" holds stocks traded heavily enough to be recorded but ranked below 500 by market value. A stock's median day is its median daily rupees traded over the six months before the recording. Its volatility is the standard deviation of its daily log returns over the last sixty sessions.
+Stocks are grouped by market value rank: large 1 to 100, mid 101 to 250 and small 251 to 500. "Outside 500" holds stocks traded heavily enough to be recorded but ranked below 500 by market value. A stock's median day is its median daily rupees traded on NSE alone, not NSE and BSE together, over the six months before the recording. Its volatility is the standard deviation of its daily log returns over the last sixty sessions.
 
 ### The spread
 
@@ -200,7 +200,9 @@ by least squares through zero, with each stock day as a cluster for the standard
 
 Y rises with the window up to about an hour, because a longer window holds more of the move. It holds near 0.88 at two hours and falls at a full day, where only 1,700 windows remain and the error is widest. Fitted on each session alone, Y at 30 minutes ranged from 0.66 to 1.05. The model uses 30 minutes by default, and `minutes=` picks another.
 
-The last column checks the shape: across bins of the traded share of a day, the move grew with a slope between 0.55 and 0.87 on a log scale, depending on the window, against 0.5 for an exact square root. So treat the square root rule as an approximation. At several windows the recorded moves grew faster than a square root, which means it may understate the move for the largest orders.
+The last column checks the shape: across bins of the traded share of a day, the move grew with a slope between 0.55 and 0.87 on a log scale, depending on the window, against 0.5 for an exact square root. So treat the square root rule as an approximation. Against the recorded moves it charges too much for small orders and somewhat too little for the largest ones in the sample: at 30 minutes, net buying of 4% to 7% of a day moved the price 13% to 14% more than the rule gives. The shape check stops at a tenth of a day, and the package raises an `ExtrapolationWarning` for any order larger than that.
+
+These standard errors treat each stock on each day as independent. Measured instead from how much Y moves between sessions, the 30 minute standard error is about 0.029, some 30% wider than the 0.022 above, because some days move every stock together. `fit/fit_impact.py --by-day` prints both.
 
 ### How far to trust it
 
@@ -208,7 +210,8 @@ Plainly, this is a first measurement, not a settled one.
 
 - **Seventeen sessions over four weeks.** A fit on 11 Nov to 4 Dec 2026 may not hold in a busier or quieter market, and Y moved between 0.66 and 1.05 from one session to the next. Check it against your own fills.
 - **Impact comes from large caps only.** Y was fitted on the 100 largest stocks. Smaller stocks are priced with the same Y and their own volatility and median day. That is an extrapolation we have not tested.
-- **Impact is the whole market's flow.** It measures everyone's net buying together, not one trader's order worked over time, which is what the square root rule was found on. A slice worked through a window pays on average less than the move measured at the window's end, so charging the whole fitted move is cautious rather than optimistic.
+- **Impact is the whole market's flow.** It measures everyone's net buying together, not one trader's order worked over time, which is what the square root rule was found on. A slice worked through a window pays on average less than the move measured at the window's end. That pulls the other way from the shortfall at the largest sizes above, and we have not measured which wins for a real order.
+- **Large orders are extrapolated.** Past a tenth of the stock's median day the shape was not checked at all.
 - **The past is a reach.** Applying the spread fit to earlier years assumes the link between liquidity and spread held then too. A fit on four weeks of late 2026 cannot test that. The tick floor helps, because ticks were coarser before 2024.
 
 To use your own coefficients, refit on your own recording and point the package at the result:
@@ -217,7 +220,7 @@ To use your own coefficients, refit on your own recording and point the package 
 export INDIATRADECOST_CALIBRATION=/path/to/calibration.json
 ```
 
-The code that produced the shipped fits is in [`fit/`](fit/README.md), reading plain files, with the format it expects. Run on our recording, it rebuilds the shipped calibration file byte for byte. You can also pass your own `y=` straight to `impact_share` or `leg_cost`.
+The code that produced the shipped fits is in [`fit/`](https://github.com/tarunn613/IndiaTradeCost/blob/main/fit/README.md), reading plain files, with the format it expects. Run on our recording, it rebuilds the shipped calibration file byte for byte. Our impact fit used the updates of the 100 large caps alone, and that guide says how to repeat it. You can also pass your own `y=` straight to `impact_share` or `leg_cost`.
 
 ## What it does not cover
 
@@ -226,6 +229,8 @@ The code that produced the shipped fits is in [`fit/`](fit/README.md), reading p
 - The opening and closing auctions. The fits cover continuous trading.
 - Capital gains tax, account maintenance fees, margin interest and service fees such as call and trade.
 - BSE's lower charge on Sensex 50 and stock options, 0.005%. The package charges every BSE option 0.0325%, the Sensex and Bankex rate.
+- Past rates other than the delivery tax and the tick. Exchange charges, the SEBI fee, stamp duty (set by each state before July 2020), GST (service tax before July 2017) and brokerage stay at today's values for every date.
+- BSE's own investor protection charge. NSE's IPFT levy is charged on NSE orders only.
 - Rounding on contract notes. Some brokers round lines; this package does not.
 
 ## Keeping it current

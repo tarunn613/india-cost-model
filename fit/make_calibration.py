@@ -112,7 +112,7 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
     about = json.loads(args.about.read_text()) if args.about else {}
     cal = build(json.loads(args.spread_fit.read_text()), json.loads(args.impact_fit.read_text()), about)
-    args.out.write_text(json.dumps(cal, indent=1) + "\n")
+    args.out.write_text(json.dumps(cal, indent=1) + "\n", newline="\n")
     print(f"wrote {args.out}")
     return 0
 
