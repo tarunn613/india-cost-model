@@ -93,6 +93,7 @@ class TradeTest(unittest.TestCase):
         self.assertIn("2026-11-11 to 2026-11-20", out)
         self.assertIn("0.823", out)
         self.assertIn("not published", out)
+        self.assertIn("CC BY 4.0", out)
 
 
 if __name__ == "__main__":

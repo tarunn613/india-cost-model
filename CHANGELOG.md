@@ -21,3 +21,9 @@ The first public release.
   1 to 360 minutes, with standard errors.
 - A combined cost of an order at its own size: charges, half the spread and impact.
 - The fitting code, so the same fits can be run on your own recording.
+
+**Licences**
+
+- The code is MIT licensed. The fitted numbers are licensed under CC BY 4.0, with a credit line
+  in `LICENSE-DATA.md` and inside the calibration file itself. `CITATION.cff` gives GitHub's
+  "Cite this repository" button.

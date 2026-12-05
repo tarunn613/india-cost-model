@@ -7,7 +7,7 @@ import sys
 from datetime import date
 
 from .brokers import BROKERS
-from .calibration import by_group, fitted_minutes, impact_fit, measured_on
+from .calibration import by_group, calibration_file, fitted_minutes, impact_fit, measured_on
 from .charges import SEGMENTS, SIDES, Charges, expiry, order, round_trip
 from .impact import DEFAULT_MINUTES
 from .model import Stock, leg_cost, round_trip_cost
@@ -160,6 +160,9 @@ def _calibration_report() -> str:
         "",
         f"The default is {DEFAULT_MINUTES} minutes. Y rises with the window, because a longer",
         "window holds more of the move. The recorded books and ticks are not published.",
+        "",
+        "These fitted numbers are licensed under CC BY 4.0. Credit them when you reuse them:",
+        calibration_file().get("credit", ""),
     ]
     return "\n".join(rows)
 

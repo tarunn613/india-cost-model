@@ -130,7 +130,15 @@ class TestCalibration(unittest.TestCase):
         for text in strings(calibration.calibration_file()):
             self.assertNotIn("symbol", text.lower())
             found |= set(re.findall(r"\b[A-Z][A-Z0-9&]{2,}\b", text))
-        self.assertEqual(found - {"NSE"}, set(), "something shaped like a ticker")
+        # the venue, and the brand in the licence's credit line
+        self.assertEqual(found - {"NSE", "HERCULES"}, set(), "something shaped like a ticker")
+
+    def test_the_numbers_carry_their_licence_and_credit(self):
+        cal = calibration.calibration_file()
+        self.assertTrue(cal["licence"].startswith("CC-BY-4.0"))
+        self.assertIn("creativecommons.org/licenses/by/4.0", cal["licence"])
+        self.assertIn("india-cost-model", cal["credit"])
+        self.assertIn("CC BY 4.0", cal["credit"])
 
     def test_the_groups_run_from_the_largest_down(self):
         days = [row["median_day_crore"] for row in calibration.by_group("open")]

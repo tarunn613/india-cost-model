@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: "If you use this package or its fitted numbers, please cite it as below."
+title: "india-cost-model: what a trade really costs on the Indian stock market"
+type: software
+authors:
+  - name: "HERCULES"
+version: 0.1.0
+license:
+  - MIT
+  - CC-BY-4.0
+repository-code: "https://github.com/tarunn613/india-cost-model"
+url: "https://github.com/tarunn613/india-cost-model"
+abstract: >-
+  Published brokerage, taxes and fees for Indian equity, futures and options
+  trades, each with its source, plus a spread and depth model and the square
+  root impact rule fitted on our own recording of the NSE order book over
+  eight sessions in November 2026. The code is MIT licensed. The fitted
+  numbers are licensed under CC BY 4.0.
+keywords:
+  - india
+  - nse
+  - transaction costs
+  - market impact
+  - bid ask spread
+  - backtesting

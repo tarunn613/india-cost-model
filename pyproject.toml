@@ -8,8 +8,8 @@ version = "0.1.0"
 description = "What a trade really costs on the Indian market: published charges, plus a spread and impact model fitted on recorded NSE order books."
 readme = "README.md"
 requires-python = ">=3.10"
-license = "MIT"
-license-files = ["LICENSE"]
+license = "MIT AND CC-BY-4.0"
+license-files = ["LICENSE", "LICENSE-DATA.md"]
 authors = [{ name = "HERCULES" }]
 keywords = [
     "india",

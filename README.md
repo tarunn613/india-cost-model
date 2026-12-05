@@ -231,4 +231,12 @@ Rates change, most often at the Union Budget in February and through exchange ci
 
 ## Licence
 
-MIT. Built by HERCULES.
+The code is MIT licensed, in `LICENSE`.
+
+The fitted numbers in `calibration.json` are our own research and are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), in `LICENSE-DATA.md`. You may use them for anything, commercial or not, as long as you credit them, for example:
+
+> Fitted coefficients from india-cost-model by HERCULES, https://github.com/tarunn613/india-cost-model, licensed under CC BY 4.0.
+
+The statutory rates belong to the exchanges, the regulator and the brokers that publish them. To cite the package itself, use the "Cite this repository" button on GitHub, which reads `CITATION.cff`.
+
+Built by HERCULES.
