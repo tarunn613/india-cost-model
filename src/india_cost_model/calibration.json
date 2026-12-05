@@ -1,0 +1,248 @@
+{
+ "version": 1,
+ "measured_on": {
+  "days": [
+   "2026-11-11",
+   "2026-11-12",
+   "2026-11-13",
+   "2026-11-16",
+   "2026-11-17",
+   "2026-11-18",
+   "2026-11-19",
+   "2026-11-20"
+  ],
+  "venue": "NSE",
+  "book": "every update the feed sent of the best five bids and offers with their quantities, the last trade price and the day's volume; the spread fit reads one snapshot a minute, the impact fit every update",
+  "universe": "the month's 500 most traded stocks on NSE, by rupees traded",
+  "groups": "by market value rank: large 1 to 100, mid 101 to 250, small 251 to 500, and outside 500 for stocks traded heavily enough to be recorded but ranked below 500 by market value",
+  "stocks_in_the_spread_fit": 498,
+  "impact_fitted_on": "the 100 large caps only, 800 stock days; using it for smaller stocks is an extrapolation",
+  "stock_days_in_the_impact_fit": 800,
+  "median_day": "each stock's median daily rupees traded over the six months before the recording",
+  "volatility": "the standard deviation of its daily log returns over the last sixty sessions",
+  "liquidity_figures_month": "2026-10",
+  "note": "Measured on our own recording of the NSE order book, taken from Angel One's market data feed. The recorded books and ticks are not published. These fitted coefficients and group medians are."
+ },
+ "windows": {
+  "open": {
+   "from": "09:16",
+   "to": "09:30"
+  },
+  "day": {
+   "from": "09:16",
+   "to": "15:15"
+  }
+ },
+ "spread": {
+  "open": {
+   "coef": {
+    "a": 9.179001,
+    "b_log_median_day": -0.28568,
+    "c_log_volatility": 0.437683,
+    "d_log_price": 0.013854
+   },
+   "se": {
+    "a": 0.197704,
+    "b_log_median_day": 0.009623,
+    "c_log_volatility": 0.028362,
+    "d_log_price": 0.006403
+   },
+   "r2": 0.7478,
+   "resid_sd": 0.1958,
+   "n": 498
+  },
+  "day": {
+   "coef": {
+    "a": 9.712672,
+    "b_log_median_day": -0.324495,
+    "c_log_volatility": 0.474219,
+    "d_log_price": 0.013171
+   },
+   "se": {
+    "a": 0.237359,
+    "b_log_median_day": 0.011553,
+    "c_log_volatility": 0.034056,
+    "d_log_price": 0.007686
+   },
+   "r2": 0.7219,
+   "resid_sd": 0.2351,
+   "n": 498
+  }
+ },
+ "depth": {
+  "open": {
+   "coef": {
+    "a": -8.559428,
+    "b_log_median_day": 0.987645,
+    "c_log_volatility": -0.533461,
+    "d_log_price": -0.185762
+   },
+   "se": {
+    "a": 0.697667,
+    "b_log_median_day": 0.033959,
+    "c_log_volatility": 0.100087,
+    "d_log_price": 0.022594
+   },
+   "r2": 0.6742,
+   "resid_sd": 0.691,
+   "n": 498
+  },
+  "day": {
+   "coef": {
+    "a": -7.572788,
+    "b_log_median_day": 0.944916,
+    "c_log_volatility": -0.593341,
+    "d_log_price": -0.195972
+   },
+   "se": {
+    "a": 0.71534,
+    "b_log_median_day": 0.034819,
+    "c_log_volatility": 0.102635,
+    "d_log_price": 0.023163
+   },
+   "r2": 0.6493,
+   "resid_sd": 0.7086,
+   "n": 498
+  }
+ },
+ "impact": {
+  "form": "move = Y x daily volatility x sqrt(rupees / median day rupees)",
+  "minutes": {
+   "1": {
+    "Y": 0.6104,
+    "se": 0.0077,
+    "windows": 288000,
+    "stock_days": 800,
+    "log_log_slope": 0.576,
+    "median_share_of_a_day": 0.0006
+   },
+   "5": {
+    "Y": 0.6885,
+    "se": 0.0137,
+    "windows": 57600,
+    "stock_days": 800,
+    "log_log_slope": 0.857,
+    "median_share_of_a_day": 0.002334
+   },
+   "15": {
+    "Y": 0.7608,
+    "se": 0.0214,
+    "windows": 19200,
+    "stock_days": 800,
+    "log_log_slope": 0.544,
+    "median_share_of_a_day": 0.005991
+   },
+   "30": {
+    "Y": 0.8228,
+    "se": 0.0317,
+    "windows": 9600,
+    "stock_days": 800,
+    "log_log_slope": 0.575,
+    "median_share_of_a_day": 0.011007
+   },
+   "60": {
+    "Y": 0.8721,
+    "se": 0.048,
+    "windows": 4800,
+    "stock_days": 800,
+    "log_log_slope": 0.567,
+    "median_share_of_a_day": 0.019702
+   },
+   "120": {
+    "Y": 0.8883,
+    "se": 0.0727,
+    "windows": 2400,
+    "stock_days": 800,
+    "log_log_slope": 0.534,
+    "median_share_of_a_day": 0.034872
+   },
+   "360": {
+    "Y": 0.6279,
+    "se": 0.1207,
+    "windows": 800,
+    "stock_days": 800,
+    "log_log_slope": 0.254,
+    "median_share_of_a_day": 0.083379
+   }
+  },
+  "default_minutes": 30
+ },
+ "by_group": {
+  "open": [
+   {
+    "group": "large",
+    "stocks": 100,
+    "spread_bps_measured": 3.428,
+    "spread_bps_fitted": 3.671,
+    "depth_five_levels_crore": 0.087,
+    "median_day_crore": 268.714,
+    "share_of_minutes_at_one_tick": 0.05
+   },
+   {
+    "group": "mid",
+    "stocks": 130,
+    "spread_bps_measured": 4.845,
+    "spread_bps_fitted": 5.043,
+    "depth_five_levels_crore": 0.038,
+    "median_day_crore": 101.208,
+    "share_of_minutes_at_one_tick": 0.025
+   },
+   {
+    "group": "small",
+    "stocks": 139,
+    "spread_bps_measured": 6.236,
+    "spread_bps_fitted": 6.305,
+    "depth_five_levels_crore": 0.016,
+    "median_day_crore": 59.058,
+    "share_of_minutes_at_one_tick": 0.017
+   },
+   {
+    "group": "outside 500",
+    "stocks": 129,
+    "spread_bps_measured": 7.396,
+    "spread_bps_fitted": 7.758,
+    "depth_five_levels_crore": 0.011,
+    "median_day_crore": 34.6,
+    "share_of_minutes_at_one_tick": 0.008
+   }
+  ],
+  "day": [
+   {
+    "group": "large",
+    "stocks": 100,
+    "spread_bps_measured": 2.156,
+    "spread_bps_fitted": 2.315,
+    "depth_five_levels_crore": 0.111,
+    "median_day_crore": 268.714,
+    "share_of_minutes_at_one_tick": 0.211
+   },
+   {
+    "group": "mid",
+    "stocks": 130,
+    "spread_bps_measured": 3.233,
+    "spread_bps_fitted": 3.32,
+    "depth_five_levels_crore": 0.051,
+    "median_day_crore": 101.208,
+    "share_of_minutes_at_one_tick": 0.127
+   },
+   {
+    "group": "small",
+    "stocks": 139,
+    "spread_bps_measured": 4.206,
+    "spread_bps_fitted": 4.242,
+    "depth_five_levels_crore": 0.022,
+    "median_day_crore": 59.058,
+    "share_of_minutes_at_one_tick": 0.075
+   },
+   {
+    "group": "outside 500",
+    "stocks": 129,
+    "spread_bps_measured": 5.284,
+    "spread_bps_fitted": 5.388,
+    "depth_five_levels_crore": 0.014,
+    "median_day_crore": 34.6,
+    "share_of_minutes_at_one_tick": 0.049
+   }
+  ]
+ }
+}

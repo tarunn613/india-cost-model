@@ -1,0 +1,57 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "india-cost-model"
+version = "0.1.0"
+description = "What a trade really costs on the Indian market: published charges, plus a spread and impact model fitted on recorded NSE order books."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "HERCULES" }]
+keywords = [
+    "india",
+    "nse",
+    "bse",
+    "stt",
+    "brokerage",
+    "transaction costs",
+    "market impact",
+    "bid ask spread",
+    "slippage",
+    "backtesting",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Operating System :: OS Independent",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Financial and Insurance Industry",
+    "Intended Audience :: Science/Research",
+    "Topic :: Office/Business :: Financial :: Investment",
+]
+dependencies = []
+
+[project.optional-dependencies]
+fit = ["numpy>=1.24", "pandas>=2.0"]
+
+[project.urls]
+Homepage = "https://github.com/tarunn613/india-cost-model"
+Source = "https://github.com/tarunn613/india-cost-model"
+Issues = "https://github.com/tarunn613/india-cost-model/issues"
+Changelog = "https://github.com/tarunn613/india-cost-model/blob/main/CHANGELOG.md"
+
+[project.scripts]
+india-cost-model = "india_cost_model.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+india_cost_model = ["calibration.json"]

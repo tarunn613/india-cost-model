@@ -1,0 +1,277 @@
+"""The command line: india-trade-costs order|round-trip|expiry ..."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from datetime import date
+
+from .brokers import BROKERS
+from .calibration import by_group, fitted_minutes, impact_fit, measured_on
+from .charges import SEGMENTS, SIDES, Charges, expiry, order, round_trip
+from .impact import DEFAULT_MINUTES
+from .model import Stock, leg_cost, round_trip_cost
+from .rates import RATES
+
+LINES = (
+    ("brokerage", "Brokerage"),
+    ("stt", "STT"),
+    ("exchange", "Exchange charge"),
+    ("ipft", "IPFT levy"),
+    ("sebi", "SEBI fee"),
+    ("stamp", "Stamp duty"),
+    ("dp", "Depository charge"),
+    ("gst", "GST"),
+)
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = _parser().parse_args(argv)
+    if args.command == "calibration":
+        print(_calibration_report())
+        return 0
+    broker = BROKERS[args.broker]
+    if args.command == "trade":
+        try:
+            print(_trade_report(args, broker))
+        except ValueError as err:
+            print(f"india-cost-model: {err}", file=sys.stderr)
+            return 2
+        return 0
+    try:
+        if args.command == "order":
+            value = args.value
+            charges = order(
+                args.segment, args.side, value, broker, venue=args.venue, dp_debits=args.dp_debits
+            )
+            title = f"{args.segment} {args.side} of Rs {value:,.2f} on {args.venue}"
+        elif args.command == "round-trip":
+            value = args.buy_value
+            charges = round_trip(
+                args.segment,
+                args.buy_value,
+                args.sell_value,
+                broker,
+                venue=args.venue,
+                dp_debits=args.dp_debits,
+            )
+            title = (
+                f"{args.segment} round trip, bought for Rs {args.buy_value:,.2f} and sold for "
+                f"Rs {args.sell_value:,.2f}, on {args.venue}"
+            )
+        else:
+            value = args.intrinsic_value
+            charges = expiry(value, broker, long=not args.short)
+            side = "short" if args.short else "long"
+            title = f"{side} option at expiry, intrinsic value Rs {value:,.2f}"
+    except ValueError as err:
+        print(f"india-trade-costs: {err}", file=sys.stderr)
+        return 2
+    print(_report(title, charges, value, broker.name))
+    return 0
+
+
+def _report(title: str, charges: Charges, value: float, broker: str) -> str:
+    rows = [title[:1].upper() + title[1:], f"Brokerage: {broker}", ""]
+    rows += [f"  {label:<18}{getattr(charges, key):>14,.2f}" for key, label in LINES]
+    total = f"  {'Total':<18}{charges.total:>14,.2f}"
+    if value > 0:
+        total += f"   {charges.bps(value):.2f} bps of Rs {value:,.2f}"
+    rows += [total, ""]
+    rows.append(
+        f"Rates in force from {RATES.in_force_from}, read {RATES.read_on}. "
+        "Check them before relying on them."
+    )
+    return "\n".join(rows)
+
+
+def _trade_report(args, broker) -> str:
+    stock = Stock(median_day=args.median_day, volatility=args.volatility, price=args.price)
+    shared = {
+        "when": args.date,
+        "broker": broker,
+        "segment": args.segment,
+        "window": args.window,
+        "minutes": args.minutes,
+    }
+    if args.side:
+        cost = leg_cost(stock, args.value, args.side, **shared)
+        what = f"{args.segment} {args.side} of Rs {args.value:,.2f}"
+    else:
+        cost = round_trip_cost(stock, args.value, **shared)
+        what = f"{args.segment} round trip of Rs {args.value:,.2f} a side"
+    rows = [
+        f"{what[:1].upper() + what[1:]} on {args.date}",
+        f"Brokerage: {broker.name}",
+        (
+            f"Stock: median day Rs {stock.median_day / 1e7:,.1f} crore, "
+            f"daily volatility {stock.volatility:.2%}, price Rs {stock.price:,.2f}"
+        ),
+        "",
+    ]
+    for key, label in (
+        ("charges", "Charges"),
+        ("spread", "Spread"),
+        ("impact", "Impact"),
+    ):
+        amount = cost.charges.total if key == "charges" else getattr(cost, key)
+        rows.append(f"  {label:<18}{amount:>14,.2f}{amount / args.value * 1e4:>10.2f} bps")
+    rows += [
+        f"  {'Total':<18}{cost.total:>14,.2f}{cost.bps():>10.2f} bps",
+        "",
+        f"Charges from published rates in force from {RATES.in_force_from}.",
+        (
+            "Spread and impact from our own fit on "
+            f"{len(measured_on()['days'])} recorded sessions, {measured_on()['days'][0]} to "
+            f"{measured_on()['days'][-1]}, at a {args.minutes} minute window."
+        ),
+    ]
+    return "\n".join(rows)
+
+
+def _calibration_report() -> str:
+    m = measured_on()
+    rows = [
+        "What the spread and impact models were fitted on",
+        "",
+        f"  Sessions        {len(m['days'])}, {m['days'][0]} to {m['days'][-1]}",
+        f"  Venue           {m['venue']}",
+        f"  Book            {m['book']}",
+        f"  Universe        {m['universe']}",
+        f"  Groups          {m['groups']}",
+        f"  Spread fit      {m['stocks_in_the_spread_fit']} stocks, every group",
+        f"  Impact fit      {m['impact_fitted_on']}",
+        "",
+        "The spread measured and fitted, by size group, in the opening window",
+        "",
+        f"  {'Group':<14}{'Stocks':>7}{'Measured':>11}{'Fitted':>9}{'Median day':>15}",
+    ]
+    for r in by_group("open"):
+        rows.append(
+            f"  {r['group']:<14}{r['stocks']:>7}{r['spread_bps_measured']:>9.2f} bps"
+            f"{r['spread_bps_fitted']:>7.2f} bps{r['median_day_crore']:>9,.0f} crore"
+        )
+    rows += ["", "The impact coefficient Y, by window length", ""]
+    rows.append(f"  {'Minutes':<10}{'Y':>8}{'Std error':>12}{'Windows':>10}")
+    for minutes in fitted_minutes():
+        f = impact_fit(minutes)
+        rows.append(f"  {minutes:<10}{f['Y']:>8.3f}{f['se']:>12.3f}{f['windows']:>10,}")
+    rows += [
+        "",
+        f"The default is {DEFAULT_MINUTES} minutes. Y rises with the window, because a longer",
+        "window holds more of the move. The recorded books and ticks are not published.",
+    ]
+    return "\n".join(rows)
+
+
+def _rupees(text: str) -> float:
+    """Rupees from a plain number, or one with a crore or lakh suffix: 268.7cr, 50L, 2687000000."""
+    s = text.strip().lower().replace(",", "").replace("_", "")
+    for suffix, scale in (("cr", 1e7), ("crore", 1e7), ("l", 1e5), ("lakh", 1e5)):
+        if s.endswith(suffix):
+            return float(s[: -len(suffix)]) * scale
+    return float(s)
+
+
+def _parser() -> argparse.ArgumentParser:
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument(
+        "--broker",
+        choices=sorted(BROKERS),
+        default="angelone",
+        help="whose brokerage applies; 'none' gives statutory charges only (default: angelone)",
+    )
+    trade = argparse.ArgumentParser(add_help=False)
+    trade.add_argument("segment", choices=SEGMENTS)
+    trade.add_argument("--venue", choices=("NSE", "BSE"), default="NSE")
+    trade.add_argument(
+        "--dp-debits",
+        type=int,
+        default=1,
+        help="depository debits on a delivery sale (default: 1)",
+    )
+    parser = argparse.ArgumentParser(
+        prog="india-trade-costs",
+        description="Brokerage, taxes and fees on an Indian equity, futures or options trade.",
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+    one = sub.add_parser(
+        "order",
+        parents=[common, trade],
+        help="one executed order",
+        description="Charges on one executed order.",
+    )
+    one.add_argument("side", choices=SIDES)
+    one.add_argument(
+        "value", type=float, help="rupees: price times quantity, or premium times units"
+    )
+    both = sub.add_parser(
+        "round-trip",
+        parents=[common, trade],
+        help="a buy and a sell",
+        description="Charges on a buy and a sell.",
+    )
+    both.add_argument("buy_value", type=float, help="rupees paid on the buy")
+    both.add_argument("sell_value", type=float, help="rupees received on the sell")
+    end = sub.add_parser(
+        "expiry",
+        parents=[common],
+        help="an index option left to expire",
+        description="Charges on an index option left to expire, exercised or assigned.",
+    )
+    end.add_argument("intrinsic_value", type=float, help="rupees in the money times units, or 0")
+    end.add_argument("--short", action="store_true", help="the writer's side: no STT")
+    whole = sub.add_parser(
+        "trade",
+        parents=[common],
+        help="the whole cost: charges, the spread and your impact",
+        description=(
+            "What a cash equity trade really costs: published charges at the order's own size, "
+            "half the fitted spread, and the fitted impact of that size."
+        ),
+    )
+    whole.add_argument("value", type=_rupees, help="rupees a side: price times quantity")
+    whole.add_argument(
+        "--median-day",
+        type=_rupees,
+        required=True,
+        help="the stock's median daily rupees traded over six months, e.g. 268.7cr",
+    )
+    whole.add_argument(
+        "--volatility",
+        type=float,
+        required=True,
+        help="its daily return standard deviation over sixty sessions, as a share, e.g. 0.018",
+    )
+    whole.add_argument("--price", type=_rupees, required=True, help="its price in rupees")
+    whole.add_argument(
+        "--date",
+        default=date.today().isoformat(),
+        help="the trade date, which sets the tax and the tick (default: today)",
+    )
+    whole.add_argument("--segment", choices=("delivery", "intraday"), default="delivery")
+    whole.add_argument(
+        "--side", choices=SIDES, default=None, help="one leg only (default: a round trip)"
+    )
+    whole.add_argument(
+        "--window",
+        choices=("open", "day"),
+        default="open",
+        help="which window's spread fit to use (default: open)",
+    )
+    whole.add_argument(
+        "--minutes",
+        type=int,
+        default=DEFAULT_MINUTES,
+        help=f"the impact window in minutes (default: {DEFAULT_MINUTES})",
+    )
+    sub.add_parser(
+        "calibration",
+        help="what the spread and impact models were fitted on",
+        description="What the spread and impact models were fitted on, and the fits themselves.",
+    )
+    return parser
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
