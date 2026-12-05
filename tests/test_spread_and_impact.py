@@ -81,9 +81,12 @@ class TestImpact(unittest.TestCase):
             impact_share(1_00_000, med, vol, y=0.5) * 2,
         )
 
-    def test_the_coefficient_rises_with_the_window_to_two_hours(self):
-        ladder = [coefficient(m) for m in (1, 5, 15, 30, 60, 120)]
+    def test_the_coefficient_rises_with_the_window_to_an_hour(self):
+        ladder = [coefficient(m) for m in (1, 5, 15, 30, 60)]
         self.assertEqual(ladder, sorted(ladder))
+
+    def test_two_hours_stays_within_a_standard_error_of_one(self):
+        self.assertLess(abs(coefficient(120) - coefficient(60)), standard_error(120))
 
     def test_every_window_has_a_standard_error(self):
         for minutes in calibration.fitted_minutes():
@@ -101,7 +104,7 @@ class TestImpact(unittest.TestCase):
 class TestCalibration(unittest.TestCase):
     def test_it_says_what_it_was_measured_on(self):
         m = calibration.measured_on()
-        self.assertEqual(len(m["days"]), 8)
+        self.assertEqual(len(m["days"]), 17)
         self.assertEqual(m["venue"], "NSE")
         self.assertGreater(m["stocks_in_the_spread_fit"], 400)
 

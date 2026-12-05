@@ -32,7 +32,8 @@ class Broker:
     """One broker's fees.
 
     expiry is the brokerage on an option that expires, is exercised or is assigned. dp_charge is
-    the depository charge in rupees for each stock sold from a demat account on a day, before GST.
+    the depository charge in rupees on a delivery sale of one stock, before GST. Brokers differ on
+    whether a second sale of the same stock on the same day is charged again.
     """
 
     name: str
@@ -55,7 +56,9 @@ ANGEL_ONE = Broker(
     dp_charge=20.0,
     note=(
         "Published rates for individual accounts, read on angelone.in: cash on 22 and 27 Oct "
-        "2026, futures on 31 Oct 2026, options on 1 Nov 2026."
+        "2026, futures on 31 Oct 2026, options on 1 Nov 2026, all checked again on 6 Dec 2026. "
+        "Its page gives the depository charge as Rs 20 per scrip per transaction, on the sell side "
+        "of a delivery trade only."
     ),
 )
 

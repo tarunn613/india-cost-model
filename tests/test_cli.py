@@ -97,10 +97,55 @@ class TradeTest(unittest.TestCase):
     def test_calibration_says_what_it_was_fitted_on(self):
         code, out, _ = run("calibration")
         self.assertEqual(code, 0)
-        self.assertIn("2026-11-11 to 2026-11-20", out)
-        self.assertIn("0.823", out)
+        self.assertIn("2026-11-11 to 2026-12-04", out)
+        self.assertIn("0.842", out)
         self.assertIn("not published", out)
         self.assertIn("CC BY 4.0", out)
+
+
+class YourOwnFileTest(unittest.TestCase):
+    """A calibration made with fit/ carries fewer words than ours, and is not ours."""
+
+    def setUp(self):
+        import json
+        import os
+        import tempfile
+
+        from indiatradecost import calibration
+
+        own = json.loads(json.dumps(calibration.calibration_file()))
+        for key in ("licence", "credit", "by_group"):
+            own.pop(key, None)
+        for key in ("groups", "impact_fitted_on", "universe", "book"):
+            own["measured_on"].pop(key, None)
+        self.folder = tempfile.TemporaryDirectory()
+        self.path = os.path.join(self.folder.name, "mine.json")
+        with open(self.path, "w") as f:
+            json.dump(own, f)
+        self.env = calibration.ENV_VAR
+        os.environ[self.env] = self.path
+
+    def tearDown(self):
+        import os
+
+        os.environ.pop(self.env, None)
+        self.folder.cleanup()
+
+    def test_the_calibration_report_does_not_fail(self):
+        code, out, err = run("calibration")
+        self.assertEqual(code, 0, err)
+        self.assertIn(self.path, out)
+        self.assertNotIn("CC BY 4.0", out)
+        self.assertNotIn("not published", out)
+
+    def test_the_trade_report_names_your_file_not_ours(self):
+        code, out, _ = run(
+            "trade", "2L", "--median-day", "268.7cr", "--volatility", "0.018", "--price", "1500",
+            "--date", "2026-11-20",
+        )
+        self.assertEqual(code, 0)
+        self.assertIn("your calibration file", out)
+        self.assertNotIn("our own fit", out)
 
 
 if __name__ == "__main__":

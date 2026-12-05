@@ -7,7 +7,7 @@ import sys
 from datetime import date
 
 from .brokers import BROKERS
-from .calibration import by_group, calibration_file, fitted_minutes, impact_fit, measured_on
+from .calibration import by_group, calibration_file, fitted_minutes, impact_fit, measured_on, own_file
 from .charges import SEGMENTS, SIDES, Charges, expiry, order, round_trip
 from .impact import DEFAULT_MINUTES
 from .model import Stock, leg_cost, round_trip_cost
@@ -121,9 +121,8 @@ def _trade_report(args, broker) -> str:
         "",
         f"Charges from published rates in force from {RATES.in_force_from}.",
         (
-            "Spread and impact from our own fit on "
-            f"{len(measured_on()['days'])} recorded sessions, {measured_on()['days'][0]} to "
-            f"{measured_on()['days'][-1]}, at a {args.minutes} minute window."
+            f"Spread and impact from {_whose()} on {_sessions()}, "
+            f"at a {args.minutes} minute window."
         ),
     ]
     return "\n".join(rows)
@@ -134,37 +133,65 @@ def _calibration_report() -> str:
     rows = [
         "What the spread and impact models were fitted on",
         "",
-        f"  Sessions        {len(m['days'])}, {m['days'][0]} to {m['days'][-1]}",
-        f"  Venue           {m['venue']}",
-        f"  Book            {m['book']}",
-        f"  Universe        {m['universe']}",
-        f"  Groups          {m['groups']}",
-        f"  Spread fit      {m['stocks_in_the_spread_fit']} stocks, every group",
-        f"  Impact fit      {m['impact_fitted_on']}",
-        "",
-        "The spread measured and fitted, by size group, in the opening window",
-        "",
-        f"  {'Group':<14}{'Stocks':>7}{'Measured':>11}{'Fitted':>9}{'Median day':>15}",
+        f"  File            {own_file() or 'the one that ships with the package'}",
+        f"  Sessions        {_sessions()}",
+        *(
+            f"  {label:<16}{m[key]}"
+            for label, key in (
+                ("Venue", "venue"),
+                ("Book", "book"),
+                ("Universe", "universe"),
+                ("Groups", "groups"),
+            )
+            if m.get(key)
+        ),
+        f"  Spread fit      {m.get('stocks_in_the_spread_fit', 'not stated')} stocks",
+        f"  Impact fit      {m.get('impact_fitted_on') or _stock_days(m)}",
     ]
-    for r in by_group("open"):
-        rows.append(
-            f"  {r['group']:<14}{r['stocks']:>7}{r['spread_bps_measured']:>9.2f} bps"
-            f"{r['spread_bps_fitted']:>7.2f} bps{r['median_day_crore']:>9,.0f} crore"
-        )
+    groups = by_group("open")
+    if groups:
+        rows += [
+            "",
+            "The spread measured and fitted, by size group, in the opening window",
+            "",
+            f"  {'Group':<14}{'Stocks':>7}{'Measured':>11}{'Fitted':>9}{'Median day':>15}",
+        ]
+        for r in groups:
+            rows.append(
+                f"  {r['group']:<14}{r['stocks']:>7}{r['spread_bps_measured']:>9.2f} bps"
+                f"{r['spread_bps_fitted']:>7.2f} bps{r['median_day_crore']:>9,.0f} crore"
+            )
     rows += ["", "The impact coefficient Y, by window length", ""]
     rows.append(f"  {'Minutes':<10}{'Y':>8}{'Std error':>12}{'Windows':>10}")
     for minutes in fitted_minutes():
         f = impact_fit(minutes)
         rows.append(f"  {minutes:<10}{f['Y']:>8.3f}{f['se']:>12.3f}{f['windows']:>10,}")
-    rows += [
-        "",
-        f"The default is {DEFAULT_MINUTES} minutes. Y rises with the window, because a longer",
-        "window holds more of the move. The recorded books and ticks are not published.",
-        "",
-        "These fitted numbers are licensed under CC BY 4.0. Credit them when you reuse them:",
-        calibration_file().get("credit", ""),
-    ]
+    rows += ["", f"The default window is {DEFAULT_MINUTES} minutes."]
+    if not own_file():
+        rows.append("The recorded books and ticks behind these fits are not published.")
+    if calibration_file().get("credit"):
+        rows += [
+            "",
+            "These fitted numbers are licensed under CC BY 4.0. Credit them when you reuse them:",
+            calibration_file()["credit"],
+        ]
     return "\n".join(rows)
+
+
+def _stock_days(m: dict) -> str:
+    return f"{m.get('stock_days_in_the_impact_fit', 'not stated')} stock days"
+
+
+def _whose() -> str:
+    path = own_file()
+    return f"your calibration file, {path}," if path else "our own fit"
+
+
+def _sessions() -> str:
+    days = measured_on().get("days") or []
+    if not days:
+        return "sessions the file does not list"
+    return f"{len(days)} recorded sessions, {days[0]} to {days[-1]}"
 
 
 def _rupees(text: str) -> float:

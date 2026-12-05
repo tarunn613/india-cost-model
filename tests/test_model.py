@@ -133,6 +133,7 @@ class TestRoundTrip(unittest.TestCase):
 class TestYourOwnCalibration(unittest.TestCase):
     def test_the_environment_variable_replaces_the_fits(self):
         own = json.loads(json.dumps(calibration.calibration_file()))
+        shipped = own["impact"]["minutes"]["30"]["Y"]
         own["impact"]["minutes"]["30"]["Y"] = 2.0
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "mine.json"
@@ -144,7 +145,7 @@ class TestYourOwnCalibration(unittest.TestCase):
             finally:
                 del os.environ[calibration.ENV_VAR]
             self.assertGreater(after, before)
-            self.assertAlmostEqual(after, before * 2.0 / 0.8228, places=6)
+            self.assertAlmostEqual(after, before * 2.0 / shipped, places=6)
         self.assertAlmostEqual(impact_share(1_00_000, LARGE.median_day, LARGE.volatility), before)
 
     def test_a_missing_file_says_so(self):

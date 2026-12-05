@@ -16,7 +16,7 @@ are.
 26.97
 >>> s = Stock(median_day=268.7e7, volatility=0.018, price=1_500.0)
 >>> round(round_trip_cost(s, 150_000, when="2026-11-20").bps(), 2)
-32.92
+32.99
 """
 
 from .brokers import ANGEL_ONE, BROKERS, NO_BROKERAGE, Broker, Fee
@@ -36,7 +36,7 @@ from .model import Cost, Stock, leg_cost, round_trip_cost
 from .rates import CRORE, RATES, Rates
 from .spread import depth_rupees, half_spread_share, spread_bps, spread_share
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "ANGEL_ONE",

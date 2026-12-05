@@ -76,8 +76,9 @@ def order(
     segment is "delivery", "intraday", "futures" or "options", and side is "buy" or "sell".
     value is the price times the quantity; for options it is the premium times the units (lots
     times the lot size). venue is "NSE", or "BSE" for index options. dp_debits counts the
-    depository debits on a delivery sale: the depository charges once for each stock sold on a
-    day, so pass 0 for a second sale of the same stock on the same day.
+    depository charges on a delivery sale, one by default. Angel One's page says it charges per
+    scrip per transaction, so a second sale of the same stock on the same day is charged again
+    there; pass 0 only for a broker that charges once a stock a day.
     """
     _check(segment, side, value, venue, rates)
     if dp_debits < 0:

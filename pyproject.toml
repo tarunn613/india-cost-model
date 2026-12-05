@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "IndiaTradeCost"
-version = "0.1.0"
+version = "0.2.0"
 description = "What a trade really costs on the Indian market: published charges, plus a spread and impact model fitted on recorded NSE order books."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -39,7 +39,7 @@ classifiers = [
 dependencies = []
 
 [project.optional-dependencies]
-fit = ["numpy>=1.24", "pandas>=2.0"]
+fit = ["numpy>=1.24", "pandas>=2.0", "pyarrow>=14"]
 
 [project.urls]
 Homepage = "https://github.com/tarunn613/IndiaTradeCost"

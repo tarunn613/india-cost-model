@@ -1,0 +1,13 @@
+{
+ "licence": "CC-BY-4.0, https://creativecommons.org/licenses/by/4.0/",
+ "credit": "Fitted coefficients from IndiaTradeCost by HERCULES, https://github.com/tarunn613/IndiaTradeCost, licensed under CC BY 4.0.",
+ "venue": "NSE",
+ "book": "every update the feed sent of the best five bids and offers with their quantities, the last trade price and the day's volume; the spread fit reads one snapshot a minute, the impact fit every update",
+ "universe": "the month's 500 most traded stocks on NSE, by rupees traded",
+ "groups": "by market value rank: large 1 to 100, mid 101 to 250, small 251 to 500, and outside 500 for stocks traded heavily enough to be recorded but ranked below 500 by market value",
+ "impact_fitted_on": "the 100 large caps only, {stock_days} stock days; using it for smaller stocks is an extrapolation",
+ "median_day": "each stock's median daily rupees traded over the six months before the recording",
+ "volatility": "the standard deviation of its daily log returns over the last sixty sessions",
+ "note": "Measured on our own recording of the NSE order book, taken from Angel One's market data feed. The recorded books and ticks are not published. These fitted coefficients and group medians are.",
+ "default_minutes": 30
+}

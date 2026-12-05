@@ -6,23 +6,27 @@ stock's own volatility and its normal day.
     move = Y x daily volatility x square root of (rupees traded / median day rupees)
 
 Y is the one number to fit. We fitted it on our recorded ticks of the 100 largest stocks by
-market value, over eight sessions: each trade signed by the side of the book it hit, net buying added up over clock windows, and the move of the middle price over the
+market value, over 17 sessions from 11 Nov to 4 Dec 2026: each trade signed by the side of the
+book it hit, net buying added up over clock windows, and the move of the middle price over the
 window regressed on the signed square root of net buying, by least squares through zero, with the
 stock days as clusters.
 
     minutes   Y      standard error
-    1         0.610  0.008
-    5         0.689  0.014
-    15        0.761  0.021
-    30        0.823  0.032
-    60        0.872  0.048
-    120       0.888  0.073
-    360       0.628  0.121
+    1         0.623  0.006
+    5         0.709  0.010
+    15        0.782  0.017
+    30        0.842  0.022
+    60        0.888  0.032
+    120       0.882  0.046
+    360       0.740  0.079
 
-Y rises with the window because a longer window holds more of the move, and falls again at a full
-day, where only 800 windows remain and the standard error is large. Thirty minutes is the default,
-being the length an order of ours is actually worked over. The shape of the relation came out with
-a log log slope near 0.55, against 0.5 for an exact square root.
+Y rises with the window up to about an hour, because a longer window holds more of the move,
+holds near 0.88 at two hours, and falls at a full day, where only 1,700 windows remain and the
+standard error is widest. Fitted on each session alone, Y at 30 minutes ranged from 0.66 to 1.05.
+Thirty minutes is the default, being the length an order of ours is actually worked over. The
+shape came out with a log log slope between 0.55 and 0.87, depending on the window, against 0.5
+for an exact square root, so the rule is an approximation that may understate the move for the
+largest orders.
 
 Two honest limits. First, Y comes from the 100 large caps only. Smaller stocks are priced with
 the same Y and their own volatility and median day, which is an extrapolation we have not tested.

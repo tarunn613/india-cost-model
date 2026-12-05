@@ -5,14 +5,12 @@
 Every number here is invented. It exists to exercise the code, not to tell you anything about any
 market. The made up book is built from two planted rules, so the fits have something to find.
 
-The spread widens as a stock thins, by the exponents below, and `fit_spread.py` recovers them to
-three decimal places. That is a real check of the spread fit.
+The spread widens as a stock thins, by the exponents below, and `fit_spread.py` returns them to
+within about 0.01.
 
-The price moves with each minute's net buying. This plants a rule a minute, which adds up over a
-longer window to something close to a straight line rather than a square root, because the sign
-persists. So `fit_impact.py` on this file returns a Y that grows with the window and a log log
-slope near 1, not the 0.5 of a square root. That is the fit telling you the truth about made up
-flow, and it is worth seeing: the slope is how you tell a real book from an invented one.
+The price moves with each minute's net buying at a planted coefficient of 0.8 a minute, and
+`fit_impact.py` returns 0.8 at its one minute window, with a log log slope near 0.5. At longer
+windows its Y grows, because the made up flow keeps its direction from one minute to the next.
 """
 
 from __future__ import annotations

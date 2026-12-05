@@ -43,7 +43,7 @@ class Rates:
 
 RATES = Rates(
     in_force_from="2026-04-01",
-    read_on="2026-10-22 to 2026-11-01",
+    read_on="2026-10-22 to 2026-11-01, checked again 2026-12-06",
     stt_delivery=0.001,
     stt_intraday_sell=0.00025,
     stt_futures_sell=0.0005,
@@ -80,7 +80,10 @@ RATES = Rates(
                 "NSE cash: NSE circular NSE/FA/73061 of 27 Feb 2026, in force from 1 Mar 2026. "
                 "NSE futures: Angel One's pricing page, read 31 Oct 2026, agreeing with "
                 "Zerodha's charges page. Options on NSE and BSE: Angel One's exchange "
-                "transaction charges page, read 1 Nov 2026."
+                "transaction charges page, read 1 Nov 2026. BSE's 0.0325% is its rate on Sensex "
+                "and Bankex options; it charges 0.005% on Sensex 50 and stock options, which "
+                "this package does not separate. All rates checked again against Angel One's and "
+                "Zerodha's charges pages on 6 Dec 2026."
             ),
             "ipft": (
                 "The investor protection fund levy, Rs 0.01 a crore on each side: NSE circular "

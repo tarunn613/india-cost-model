@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.2.0
+
+**Refit on more data.** The spread, depth and impact fits now rest on 17 sessions, from 11 Nov to
+4 Dec 2026, against 8 before. The spread barely moved (R squared 0.76 at the open). Y at 30
+minutes is 0.842 with a standard error of 0.022, against 0.823 and 0.032 on 8 sessions. Across
+windows the shape check now reads a log log slope of 0.55 to 0.87, so the README calls the square
+root rule an approximation that may understate the move for the largest orders.
+
+**The fitting code is the code that produced the fits.** `fit/` now holds our own fitting code,
+changed only to read plain files. Run on our recording, it rebuilds the shipped calibration file
+byte for byte. In 0.1.0 it was a separate version of the method, which the README wrongly called
+the code that produced the numbers.
+
+**Fixes**
+
+- `indiatradecost calibration` no longer fails on a calibration file made with `fit/`, and the
+  command line no longer calls your own file "our own fit".
+- The depository charge is described as Angel One's page gives it, Rs 20 per stock on each
+  sale, not once a stock a day.
+- BSE options: the README and rates say that 0.0325% is the Sensex and Bankex rate, and that
+  Sensex 50 and stock options pay 0.005%, which the package does not separate.
+- Every statutory rate checked again against Angel One's and Zerodha's charges pages on
+  6 Dec 2026; none had changed.
+
 ## 0.1.0
 
 The first public release.

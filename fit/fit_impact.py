@@ -1,9 +1,22 @@
 """Fit the square root impact rule's coefficient on your own recording.
 
-    python fit_impact.py books.csv liquidity.csv --out impact_fit.json
+    python fit_impact.py updates.parquet liquidity.csv --out impact_fit.json
 
-See README.md in this folder for what the two files must hold, and for what the fit does and
-does not measure.
+This is the code that produced the package's impact fit, with one change: it reads plain files
+instead of our recorder's folders. Run on our recording, it reproduces the shipped numbers
+exactly. See README.md in this folder for what the two files must hold, and for what the fit does
+and does not measure.
+
+Each row is one update of a stock's book: the best bid and offer, the last trade price and the
+day's traded volume so far. A rise in volume between two updates of a stock is a trade of that
+many shares at the last price. It is signed a buy at or above the offer standing just before it,
+a sale at or below the bid, otherwise by the side of the middle, otherwise by the tick rule.
+Only continuous trading counts, 09:15 to 15:15. Net buying is added up over clock windows from
+09:15, and the move of the middle over each window is fitted as
+
+    move / volatility = Y x sign(net buying) x sqrt(|net buying| / median day)
+
+by least squares through zero, with each stock day as one cluster for the standard error.
 """
 
 from __future__ import annotations
@@ -15,175 +28,212 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from fit_spread import read, two_sided
+from fit_spread import liquidity_table
 
-MINUTES = (1, 5, 15, 30, 60, 120, 360)
-SESSION = ("09:15:00", "15:15:00")
-BINS = 12
+WINDOWS = (1, 5, 15, 30, 60, 120, 360)
+OPEN, CLOSE = 9 * 60 + 15, 15 * 60 + 15  # minutes from midnight, IST
+BINS = np.logspace(-6, -1, 21)
+NEEDED = ["time", "symbol", "bid1", "ask1", "last_price", "volume"]
 
 
-def trades(book: pd.DataFrame) -> pd.DataFrame:
-    """Signed trades from the day volume rising between snapshots of one stock's book."""
-    b = book.sort_values("time").reset_index(drop=True)
-    shares = b["volume"].diff()
-    price = b["last_price"]
-    before_bid, before_ask = b["bid1"].shift(1), b["ask1"].shift(1)
-    mid_before = (before_bid + before_ask) / 2
-    sign = pd.Series(np.nan, index=b.index)
-    sign = sign.mask(price >= before_ask, 1.0)
-    sign = sign.mask(price <= before_bid, -1.0)
-    sign = sign.mask(sign.isna() & (price > mid_before), 1.0)
-    sign = sign.mask(sign.isna() & (price < mid_before), -1.0)
-    moved = price.diff()
-    sign = sign.mask(sign.isna() & (moved > 0), 1.0)
-    sign = sign.mask(sign.isna() & (moved < 0), -1.0)
-    sign = sign.ffill().fillna(1.0)
-    out = pd.DataFrame(
+def ist(times: pd.Series) -> pd.Series:
+    """Times in IST: a time with a zone is converted, a time without one is taken as IST."""
+    t = pd.to_datetime(times)
+    return t.dt.tz_convert("Asia/Kolkata") if t.dt.tz is not None else t
+
+
+def clock(t: pd.DataFrame) -> np.ndarray:
+    """Seconds from midnight IST of each update."""
+    when = ist(t["time"])
+    return (
+        when.dt.hour.to_numpy() * 3600 + when.dt.minute.to_numpy() * 60 + when.dt.second.to_numpy()
+    ).astype(float) + when.dt.microsecond.to_numpy() / 1e6
+
+
+def signed_trades(t: pd.DataFrame) -> pd.DataFrame:
+    """One day's updates of many stocks, sorted by stock and time, to signed trades."""
+    t = t.reset_index(drop=True)
+    sec = clock(t)
+    g = t.groupby("symbol", sort=False)
+    dv = g["volume"].diff().to_numpy()
+    first = t["symbol"].ne(t["symbol"].shift()).to_numpy()
+    bid = t["bid1"].to_numpy(float)
+    ask = t["ask1"].to_numpy(float)
+    ok = (bid > 0) & (ask > bid)
+    pb = np.where(first, np.nan, np.roll(np.where(ok, bid, np.nan), 1))
+    pa = np.where(first, np.nan, np.roll(np.where(ok, ask, np.nan), 1))
+    # the quote standing before each update: the last two-sided one, carried within a stock
+    q = pd.DataFrame({"s": t["symbol"], "b": pb, "a": pa})
+    q[["b", "a"]] = q.groupby("s", sort=False)[["b", "a"]].ffill()
+    pb, pa = q["b"].to_numpy(), q["a"].to_numpy()
+    ltp = t["last_price"].to_numpy(float)
+    trade = (dv > 0) & ~first & (sec >= OPEN * 60) & (sec <= CLOSE * 60)
+    pm = (pb + pa) / 2
+    by_middle = np.where(ltp > pm, 1.0, np.where(ltp < pm, -1.0, 0.0))
+    side = np.where(ltp >= pa, 1.0, np.where(ltp <= pb, -1.0, by_middle))
+    x = pd.DataFrame(
         {
-            "time": b["time"],
-            "rupees": shares * price,
-            "sign": sign,
+            "symbol": t["symbol"].to_numpy(),
+            "sec": sec,
+            "price": ltp,
+            "shares": np.where(trade, dv, 0.0),
+            "side": np.where(np.isnan(pm), 0.0, side),
         }
-    )
-    return out[(out["rupees"] > 0) & out["rupees"].notna()]
+    )[trade]
+    # the tick rule where the quote says nothing: above the last trade a buy, below it a sale,
+    # equal to it the last sign
+    last_price = x.groupby("symbol", sort=False)["price"].shift()
+    tick = np.sign(x["price"] - last_price).replace(0, np.nan)
+    x["tick"] = tick.groupby(x["symbol"], sort=False).ffill().fillna(0.0)
+    x["side"] = np.where(x["side"] == 0, x["tick"], x["side"])
+    x["value"] = x["shares"] * x["price"]
+    return x.drop(columns=["tick"])
 
 
-def mids(book: pd.DataFrame) -> pd.Series:
-    """The middle of the book over time, from the two sided snapshots of one stock."""
-    b = book[two_sided(book)].sort_values("time")
-    return pd.Series(((b["bid1"] + b["ask1"]) / 2).to_numpy(), index=b["time"].to_numpy())
+def middles(t: pd.DataFrame) -> pd.DataFrame:
+    ok = (t["bid1"] > 0) & (t["ask1"] > t["bid1"])
+    m = pd.DataFrame(
+        {
+            "symbol": t["symbol"],
+            "sec": clock(t),
+            "mid": (t["bid1"] + t["ask1"]) / 2,
+        }
+    )[ok.to_numpy()]
+    return m
 
 
-def windows_for(book: pd.DataFrame, minutes: int) -> pd.DataFrame:
-    """Net buying and the move of the middle, over clock windows of one stock day."""
-    day = book["time"].dt.normalize().iloc[0]
-    start = day + pd.Timedelta(SESSION[0])
-    end = day + pd.Timedelta(SESSION[1])
-    inside = book[(book["time"] >= start) & (book["time"] <= end)]
-    if len(inside) < 3:
-        return pd.DataFrame()
-    t = trades(inside)
-    m = mids(inside)
-    if m.empty:
-        return pd.DataFrame()
-    edges = pd.date_range(start, end, freq=f"{minutes}min")
-    if len(edges) < 2:
-        return pd.DataFrame()
-    net = (
-        (t["rupees"] * t["sign"])
-        .groupby(pd.cut(t["time"], edges, right=False, labels=edges[:-1]), observed=False)
-        .sum()
-    )
-    at = m.reindex(m.index.union(edges)).ffill().reindex(edges)
-    rows = []
-    for i, left in enumerate(edges[:-1]):
-        a, b = at.iloc[i], at.iloc[i + 1]
-        q = float(net.get(left, 0.0))
-        if not (np.isfinite(a) and np.isfinite(b)) or a <= 0 or b <= 0 or q == 0:
-            continue
-        rows.append({"q": q, "move": float(np.log(b / a))})
-    return pd.DataFrame(rows)
+def windows(trades: pd.DataFrame, mids: pd.DataFrame, minutes: int, day: str) -> pd.DataFrame:
+    """Net buying and the middle's move in each clock window of one day."""
+    edges = np.arange(OPEN * 60, CLOSE * 60 + 1, minutes * 60, dtype=float)
+    if edges[-1] < CLOSE * 60:
+        edges = np.r_[edges, CLOSE * 60]
+    j = np.searchsorted(edges, trades["sec"].to_numpy(), side="left") - 1
+    j = np.clip(j, 0, len(edges) - 2)
+    tr = trades.assign(j=j, net=trades["value"] * trades["side"])
+    flow = tr.groupby(["symbol", "j"]).agg(net=("net", "sum"), gross=("value", "sum"))
+    out = []
+    for sym, mm in mids.groupby("symbol", sort=False):
+        s = mm["sec"].to_numpy()
+        v = mm["mid"].to_numpy()
+        at = np.searchsorted(s, edges, side="right") - 1
+        mid_at = np.where(at >= 0, v[np.clip(at, 0, None)], np.nan)
+        r = np.log(mid_at[1:] / mid_at[:-1])
+        out.append(pd.DataFrame({"symbol": sym, "j": np.arange(len(edges) - 1), "r": r}))
+    w = pd.concat(out, ignore_index=True).merge(flow.reset_index(), on=["symbol", "j"], how="left")
+    w[["net", "gross"]] = w[["net", "gross"]].fillna(0.0)
+    w["day"], w["minutes"] = day, minutes
+    return w
 
 
-def through_origin(y: np.ndarray, s: np.ndarray, cluster: np.ndarray) -> tuple[float, float]:
-    """Y from least squares through zero, with a standard error clustered on stock days."""
-    denom = float(s @ s)
-    coefficient = float(y @ s) / denom
-    resid = y - coefficient * s
-    meat = 0.0
-    for c in np.unique(cluster):
-        pick = cluster == c
-        meat += float(s[pick] @ resid[pick]) ** 2
-    return coefficient, float(np.sqrt(meat) / denom)
-
-
-def shape(y: np.ndarray, x: np.ndarray) -> dict:
-    """How the move grows with the traded share of a day, in bins, and the log log slope."""
-    order = np.argsort(x)
-    y, x = y[order], x[order]
-    edges = np.unique(np.quantile(x, np.linspace(0, 1, BINS + 1)))
-    if len(edges) < 4:
-        return {"bins": [], "log_log_slope": None}
-    which = np.clip(np.digitize(x, edges[1:-1]), 0, len(edges) - 2)
-    bins, xs, ys = [], [], []
-    for b in range(len(edges) - 1):
-        pick = which == b
-        if pick.sum() < 5:
-            continue
-        mx, my = float(x[pick].mean()), float(y[pick].mean())
-        bins.append({"share_of_a_day": round(mx, 8), "n": int(pick.sum()), "move": round(my, 6)})
-        if my > 0:
-            xs.append(np.log(mx))
-            ys.append(np.log(my))
+def fit_one(w: pd.DataFrame) -> dict:
+    w = w.dropna(subset=["r", "x", "y"])
+    s = np.sign(w["net"].to_numpy()) * np.sqrt(np.abs(w["x"].to_numpy()))
+    y = w["y"].to_numpy()
+    sy, ss = float((s * y).sum()), float((s * s).sum())
+    Y = sy / ss
+    # clustered standard error, a cluster being one stock on one day
+    e = y - Y * s
+    cl = pd.DataFrame({"c": w["symbol"] + w["day"], "se": s * e}).groupby("c")["se"].sum()
+    se = float(np.sqrt((cl**2).sum()) / ss)
+    # the shape, in bins of |Q| / median day
+    ax = np.abs(w["x"].to_numpy())
+    b = np.digitize(ax, BINS)
+    sy_bin = np.sign(w["net"].to_numpy()) * y
+    shape = []
+    for k in range(1, len(BINS)):
+        sel = b == k
+        if sel.sum() >= 50:
+            shape.append(
+                {
+                    "x_mean": float(ax[sel].mean()),
+                    "n": int(sel.sum()),
+                    "move_mean": float(sy_bin[sel].mean()),
+                    "move_se": float(sy_bin[sel].std(ddof=1) / np.sqrt(sel.sum())),
+                }
+            )
+    pos = [r for r in shape if r["move_mean"] > 0]
     slope = None
-    if len(xs) >= 3:
-        slope = round(float(np.polyfit(xs, ys, 1)[0]), 3)
-    return {"bins": bins, "log_log_slope": slope}
-
-
-def fit_minutes(books: pd.DataFrame, liquidity: pd.DataFrame, minutes: int) -> dict:
-    rows = []
-    for (symbol, _), book in books.groupby(["symbol", books["time"].dt.date], sort=False):
-        w = windows_for(book, minutes)
-        if w.empty:
-            continue
-        w["symbol"], w["cluster"] = symbol, f"{symbol} {book['time'].iloc[0].date()}"
-        rows.append(w)
-    if not rows:
-        raise SystemExit(f"no usable windows at {minutes} minutes")
-    w = pd.concat(rows, ignore_index=True).merge(liquidity, on="symbol", how="inner")
-    w = w[(w["median_day"] > 0) & (w["volatility"] > 0)]
-    share = w["q"].abs() / w["median_day"]
-    s = np.sign(w["q"]).to_numpy() * np.sqrt(share.to_numpy())
-    y = (w["move"] / w["volatility"]).to_numpy()
-    keep = np.isfinite(s) & np.isfinite(y) & (s != 0)
-    s, y = s[keep], y[keep]
-    coefficient, se = through_origin(y, s, w.loc[keep, "cluster"].to_numpy())
-    signed = np.sign(w.loc[keep, "q"].to_numpy()) * y
-    sh = shape(signed, share.to_numpy()[keep])
+    if len(pos) >= 3:
+        lx = np.log([r["x_mean"] for r in pos])
+        ly = np.log([r["move_mean"] for r in pos])
+        slope = float(np.polyfit(lx, ly, 1)[0])
     return {
-        "Y": round(coefficient, 4),
+        "Y": round(Y, 4),
         "se": round(se, 4),
-        "windows": int(keep.sum()),
-        "stock_days": int(w.loc[keep, "cluster"].nunique()),
-        "log_log_slope": sh["log_log_slope"],
-        "median_share_of_a_day": round(float(np.median(share.to_numpy()[keep])), 8),
-        "shape": sh["bins"],
+        "windows": len(w),
+        "stock_days": int(cl.shape[0]),
+        "log_log_slope": None if slope is None else round(slope, 3),
+        "share_of_day_median": float(np.median(ax)),
+        "shape": shape,
     }
+
+
+def day_files(path: Path) -> list[Path]:
+    if path.is_dir():
+        return sorted(p for p in path.iterdir() if p.suffix in (".csv", ".parquet"))
+    return [path]
+
+
+def read_one(path: Path) -> pd.DataFrame:
+    t = pd.read_parquet(path, columns=NEEDED) if path.suffix == ".parquet" else pd.read_csv(path)
+    return t[NEEDED]
+
+
+def days_of(path: Path):
+    """Each day's updates in turn, sorted by stock and then time. Updates of one stock at the
+    same instant keep their order in the file, which should be the order they were recorded."""
+    for f in day_files(path):
+        t = read_one(f)
+        t["time"] = ist(t["time"])
+        for day, d in t.groupby(t["time"].dt.date.astype(str), sort=True):
+            yield day, d.sort_values(["symbol", "time"], kind="mergesort")
+
+
+def run(path: Path, liquidity: pd.DataFrame, minutes: tuple[int, ...] = WINDOWS) -> dict:
+    print("Impact 1 of 3: signed trades and windows, day by day", flush=True)
+    allw, days = [], []
+    for day, t in days_of(path):
+        tr = signed_trades(t)
+        mids = middles(t)
+        for L in minutes:
+            allw.append(windows(tr, mids, L, day))
+        days.append(day)
+        bought = tr.loc[tr["side"] > 0, "value"].sum() / tr["value"].sum()
+        print(
+            f"  {day}: {len(tr):,} trades of {tr['symbol'].nunique()} stocks, "
+            f"Rs {tr['value'].sum() / 1e7:,.0f} crore, {bought:.1%} of rupees signed buys",
+            flush=True,
+        )
+    w = pd.concat(allw, ignore_index=True)
+
+    print("Impact 2 of 3: each stock's median day and volatility", flush=True)
+    a = liquidity.reindex(sorted(w["symbol"].unique()))
+    w = w.merge(a[["value_med6", "vol60"]], left_on="symbol", right_index=True, how="left")
+    w["x"] = w["net"] / w["value_med6"]
+    w["y"] = w["r"] / w["vol60"]
+
+    print("Impact 3 of 3: the fit for each window length", flush=True)
+    fits = {}
+    for L in minutes:
+        f = fit_one(w[w["minutes"] == L])
+        fits[str(L)] = f
+        print(
+            f"  {L:>3} min: Y {f['Y']:.3f} (se {f['se']:.3f}), {f['windows']:,} windows, "
+            f"log log slope {f['log_log_slope']}",
+            flush=True,
+        )
+    return {"days": days, "windows_minutes": list(minutes), "fits": fits}
 
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("books", type=Path)
+    p.add_argument("updates", type=Path, help="an updates file, or a folder of them, a day a file")
     p.add_argument("liquidity", type=Path)
     p.add_argument("--out", type=Path, default=Path("impact_fit.json"))
-    p.add_argument(
-        "--minutes",
-        type=int,
-        nargs="+",
-        default=list(MINUTES),
-        help=f"window lengths to fit (default: {' '.join(str(m) for m in MINUTES)})",
-    )
+    p.add_argument("--minutes", type=int, nargs="+", default=list(WINDOWS))
     args = p.parse_args(argv)
-
-    books = read(args.books)
-    books["time"] = pd.to_datetime(books["time"])
-    liquidity = read(args.liquidity)
-    days = sorted({str(d) for d in books["time"].dt.date})
-    print(f"{len(books):,} snapshots, {books['symbol'].nunique():,} stocks, {len(days)} days")
-
-    fits = {}
-    for minutes in args.minutes:
-        f = fit_minutes(books, liquidity, minutes)
-        fits[str(minutes)] = f
-        print(
-            f"  {minutes:>4} min: Y {f['Y']:.4f} (se {f['se']:.4f}) on {f['windows']:,} windows, "
-            f"log log slope {f['log_log_slope']}",
-            flush=True,
-        )
-
-    out = {"days": days, "windows_minutes": args.minutes, "fits": fits}
-    args.out.write_text(json.dumps(out, indent=1) + "\n")
+    result = run(args.updates, liquidity_table(args.liquidity), tuple(args.minutes))
+    args.out.write_text(json.dumps(result, indent=1) + "\n")
     print(f"wrote {args.out}")
     return 0
 

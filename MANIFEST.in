@@ -1,4 +1,4 @@
 include README.md CHANGELOG.md LICENSE LICENSE-DATA.md CITATION.cff
 recursive-include tests *.py
-recursive-include fit *.py *.md
+recursive-include fit *.py *.md *.json
 global-exclude *.pyc __pycache__ .DS_Store

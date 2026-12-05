@@ -3,13 +3,14 @@
 These numbers are our own measurement, not anybody's published rate. They were fitted on our own
 recording of the NSE order book, taken from Angel One's market data feed: every update of the best
 five bids and offers, the last trade and the day's volume, for the month's 500 most traded stocks,
-on the eight sessions from 11 to 20 Nov 2026.
+on the 17 sessions from 11 Nov to 4 Dec 2026.
 
 The recorded books and ticks are not published. What is published is the fits, their standard
 errors and the medians by size group, each of which covers a hundred stocks or more and names
-none. `fit/` holds the code that produced them, so the same fit can be run on your own recording.
+none. `fit/` holds the code that produced them, reading plain files: run on our recording, it
+rebuilds this file byte for byte, and run on yours, it fits the same model to your own data.
 
-A fit on eight sessions of one month is a thin base. Treat the coefficients as a starting point,
+A fit on 17 sessions over four weeks is still a thin base. Treat the coefficients as a starting point,
 check them against your own fills, and refit when you can. To use a file of your own, set
 `INDIATRADECOST_CALIBRATION` to its path.
 """
@@ -70,7 +71,7 @@ def impact_fit(minutes: int = 30) -> dict:
 def by_group(window: str = "open") -> list[dict]:
     """The measured and fitted medians by size group, largest group first."""
     _check_window(window)
-    return calibration_file()["by_group"][window]
+    return calibration_file().get("by_group", {}).get(window, [])
 
 
 def measured_on() -> dict:
@@ -85,7 +86,15 @@ def fitted_minutes() -> tuple[int, ...]:
 
 def _fit(kind: str, window: str) -> dict:
     _check_window(window)
-    return calibration_file()[kind][window]
+    fits = calibration_file().get(kind, {})
+    if window not in fits:
+        raise ValueError(f"the calibration in use has no {kind} fit for the {window} window")
+    return fits[window]
+
+
+def own_file() -> str | None:
+    """The path of your own calibration file when one is in use, else None."""
+    return os.environ.get(ENV_VAR) or None
 
 
 def _check_window(window: str) -> None:
